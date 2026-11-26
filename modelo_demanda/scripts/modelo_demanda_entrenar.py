@@ -35,7 +35,6 @@ from app.ml.contrato_modelo import (
     COLUMNAS_MODELO,
     COLUMNAS_NUMERICAS,
     agregar_caracteristicas,
-    predecir as predecir_contrato,
 )
 
 CONTRATO_ORIGEN = "backend:app.ml.contrato_modelo"
@@ -398,53 +397,6 @@ def analizar_errores(
     plt.close(fig)
 
 
-def guardar_ejemplo(
-    modelo: Pipeline, dataset: pd.DataFrame, conjunto: pd.DataFrame, X_validacion: pd.DataFrame
-) -> None:
-    """Predice una semana de validación usando el mismo contrato de inferencia."""
-    primera = X_validacion.index[0]
-    fila = conjunto.loc[primera]
-    producto = int(fila["product_id"])
-    objetivo = fila["semana"].date()
-    historial = (
-        dataset[
-            (dataset["product_id"] == producto) & (dataset["semana"] < pd.Timestamp(objetivo))
-        ]
-        .sort_values("semana")
-        .tail(12)
-    )
-    registros = [
-        {"semana": row.semana.date().isoformat(), "unidades": float(row.unidades)}
-        for row in historial.itertuples()
-    ]
-    valor = predecir_contrato(
-        modelo,
-        unit_type=str(fila["unit_type"]),
-        semana_objetivo=objetivo,
-        historial=registros,
-    )
-    entrada = {
-        "productId": producto,
-        "unitType": str(fila["unit_type"]),
-        "semanaObjetivo": objetivo.isoformat(),
-        "historialSemanas": registros,
-    }
-    (DATA_DIR / "modelo_demanda_entrada_ejemplo.json").write_text(
-        json.dumps(entrada, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    ejemplo = {
-        "productId": producto,
-        "unitType": str(fila["unit_type"]),
-        "semanaObjetivo": objetivo.isoformat(),
-        "semanasHistorial": len(registros),
-        "unidadesPredichas": valor,
-        "conjunto": "validacion",
-    }
-    (ARTIFACTOS / "modelo_demanda_prediccion_ejemplo.json").write_text(
-        json.dumps(ejemplo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-
-
 def guardar_version(nombre_modelo: str) -> dict[str, object]:
     """Guarda versión, fecha, semilla y modelo elegido."""
     sha256 = hashlib.sha256(RUTA_MODELO.read_bytes()).hexdigest()
@@ -545,6 +497,7 @@ def main() -> None:
                 "modelo_seleccionado": seleccionado,
                 "escala_unidades": round(escala_unidades, 3),
                 "metodo_probabilidad": "max(0, 1 - MAE_test / escala_unidades)",
+                "es_probabilidad_estadistica": False,
                 "probabilidad": round(probabilidad, 4),
                 "por_modelo": metricas,
             },
@@ -556,7 +509,6 @@ def main() -> None:
     )
 
     analizar_errores(modelo, X_valid, y_valid, valid)
-    guardar_ejemplo(modelo, df, valid, X_valid)
 
     print(f"Contrato: {CONTRATO_ORIGEN}")
     print(f"Validación de coherencia: {'OK' if validacion['pasa'] else 'FALLÓ'}")

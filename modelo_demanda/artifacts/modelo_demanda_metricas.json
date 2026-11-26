@@ -4,6 +4,7 @@
   "modelo_seleccionado": "random_forest",
   "escala_unidades": 15.0,
   "metodo_probabilidad": "max(0, 1 - MAE_test / escala_unidades)",
+  "es_probabilidad_estadistica": false,
   "probabilidad": 0.9141,
   "por_modelo": {
     "baseline_media": {

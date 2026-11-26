@@ -11,9 +11,13 @@ from zoneinfo import ZoneInfo
 
 # --- Reglas que se pueden ajustar --------------------------------------------
 
-# Tipos de movimiento que cuentan como VENTA (= demanda). Hoy solo uno.
+# Tipos de movimiento que cuentan como VENTA (= demanda). El ledger real guarda
+# "VENTA"; los otros dos se mantienen por compatibilidad con datos heredados.
 # Transferencias, entradas y mermas NO son demanda y no deben agregarse aquí.
-TIPOS_VENTA = ("VENTA_MAYORISTA", "VENTA_MINORISTA")
+TIPOS_VENTA = ("VENTA", "VENTA_MAYORISTA", "VENTA_MINORISTA")
+
+# Folios generados por el seed de modelo_demanda; no cuentan como historia real.
+PREFIJO_SIMULADO = "SIM-MODELO-DEMANDA-"
 
 # Zona horaria del negocio (Lima, UTC-5, sin horario de verano).
 ZONA_HORARIA_SQL = "America/Lima"

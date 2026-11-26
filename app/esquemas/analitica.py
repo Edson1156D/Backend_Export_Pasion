@@ -1,14 +1,14 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SemanaDemanda(BaseModel):
     productId: int
     semana: date          # lunes de esa semana (hora de Lima)
     unidades: float
-    lineas: int           # filas de venta que componen esa semana         # filas de venta que componen esa semana
+    lineas: int           # filas de venta que componen esa semana
 
 
 class DemandaSemanalResponse(BaseModel):
@@ -122,7 +122,7 @@ class PrediccionResponse(BaseModel):
     semanaObjetivo: date
     unidadesPredichas: float
     modelo: str
-    probabilidad: float
+    probabilidad: float = Field(..., description="Heurística no calibrada: 1 - MAE/escala; no es probabilidad estadística")
     version: str
     fechaHora: datetime
     origen: Literal["modelo"] = "modelo"

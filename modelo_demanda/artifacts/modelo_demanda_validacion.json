@@ -1,0 +1,21 @@
+{
+  "filas": 312,
+  "filas_por_origen": {
+    "simulado": 312
+  },
+  "primera_semana": "2025-12-01",
+  "ultima_semana": "2026-11-23",
+  "duplicados_producto_semana": 0,
+  "origen_invalido": 0,
+  "unit_type_invalido": 0,
+  "unidades_negativas": 0,
+  "lineas_invalidas": 0,
+  "nulos_en_campos_clave": 0,
+  "fechas_futuras": 0,
+  "correlacion_lineas_unidades": 0.4647,
+  "media_unidades_real": null,
+  "media_unidades_simulado": 3.073,
+  "declaracion": "0/30 registros reales; dataset 100% simulado; sin evidencia de validación MiPYME",
+  "exige_registros_reales": false,
+  "pasa": true
+}

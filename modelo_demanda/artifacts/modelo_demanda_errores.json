@@ -1,0 +1,32 @@
+[
+  {
+    "product_id": 4,
+    "semana": "2026-08-17",
+    "unit_type": "UNIDAD",
+    "unidades": 8.0,
+    "prediccion": 2.911,
+    "error_absoluto": 5.089,
+    "conjunto": "validacion",
+    "hipotesis": "Pico no explicado por los lags; revisar pedidos grandes simulados."
+  },
+  {
+    "product_id": 7,
+    "semana": "2026-09-21",
+    "unit_type": "UNIDAD",
+    "unidades": 0.0,
+    "prediccion": 4.69,
+    "error_absoluto": 4.69,
+    "conjunto": "validacion",
+    "hipotesis": "Semana sin demanda; el modelo no distingue ferias ni promociones."
+  },
+  {
+    "product_id": 10,
+    "semana": "2026-08-17",
+    "unit_type": "UNIDAD",
+    "unidades": 0.0,
+    "prediccion": 3.617,
+    "error_absoluto": 3.617,
+    "conjunto": "validacion",
+    "hipotesis": "Semana sin demanda; el modelo no distingue ferias ni promociones."
+  }
+]

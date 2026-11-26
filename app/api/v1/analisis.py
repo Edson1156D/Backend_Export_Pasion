@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ml.reposicion import ordenar_por_urgencia, recomendar
@@ -13,12 +15,21 @@ from app.esquemas.analitica import (
     SemanaDemanda,
     SuficienciaProducto,
     SuficienciaResponse,
-    PronosticoProducto, 
-    PronosticoResponse, 
+    PrediccionRequest,
+    PrediccionResponse,
+    PronosticoProducto,
+    PronosticoResponse,
     PronosticoSemana,
     ReposicionProducto,
-    ReposicionResponse
+    ReposicionResponse,
 )
+from app.ml.contrato_modelo import (
+    cargar_modelo,
+    probabilidad_modelo,
+    predecir,
+    version_modelo,
+)
+from app.ml.registro_predicciones import registrar_prediccion
 from app.ml.pronostico import HORIZONTE
 from app.ml.servicio import obtener_pronosticos
 from app.ml.consultas import movimientos_recientes, ventas_semanales
@@ -210,4 +221,74 @@ async def anomalias_detectadas(db: AsyncSession = Depends(get_db)):
             )
             for a in encontradas
         ],
+    )
+
+
+@router.post("/modelo/predecir", response_model=PrediccionResponse)
+async def predecir_con_modelo(payload: PrediccionRequest):
+    """Predicción con el modelo de demanda exportado, usando el esquema del MVP."""
+    try:
+        modelo = cargar_modelo()
+    except (FileNotFoundError, OSError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    historial = [
+        {
+            "semana": semana.semana.isoformat(),
+            "unidades": semana.unidades,
+            "origen": semana.origen or "simulado",
+        }
+        for semana in payload.historialSemanas
+    ]
+    try:
+        unidades = await asyncio.to_thread(
+            predecir,
+            modelo,
+            unit_type=payload.unitType,
+            semana_objetivo=payload.semanaObjetivo,
+            historial=historial,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    fecha = datetime.now(ZONA)
+    probabilidad = probabilidad_modelo()
+    version = version_modelo()
+    entrada = {
+        "productId": payload.productId,
+        "unitType": payload.unitType,
+        "semanaObjetivo": payload.semanaObjetivo.isoformat(),
+        "historialSemanas": [
+            {
+                "semana": semana["semana"],
+                "unidades": semana["unidades"],
+                "origen": semana["origen"],
+            }
+            for semana in historial
+        ],
+    }
+    salida = {
+        "unidadesPredichas": unidades,
+        "modelo": "modelo_demanda.joblib",
+        "probabilidad": probabilidad,
+        "version": version,
+    }
+    registrar_prediccion(
+        entrada=entrada,
+        salida=salida,
+        probabilidad=probabilidad,
+        version=version,
+        fecha_hora=fecha,
+    )
+
+    return PrediccionResponse(
+        productId=payload.productId,
+        unitType=payload.unitType,
+        semanaObjetivo=payload.semanaObjetivo,
+        unidadesPredichas=unidades,
+        modelo="modelo_demanda.joblib",
+        probabilidad=probabilidad,
+        version=version,
+        fechaHora=fecha,
+        origen="modelo",
     )

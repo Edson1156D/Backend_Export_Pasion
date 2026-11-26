@@ -1,0 +1,8 @@
+{
+  "version": "modelo_demanda-87971231c141",
+  "sha256": "87971231c14130de13631f8d8cd38eca7382c232b2cf91921fcf7c996d3c6f17",
+  "modelo_seleccionado": "random_forest",
+  "fecha": "2026-11-26T16:09:05.617438+00:00",
+  "semilla": 42,
+  "archivo_modelo": "modelo_demanda.joblib"
+}

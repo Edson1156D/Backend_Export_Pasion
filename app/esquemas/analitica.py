@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -101,3 +101,28 @@ class AnomaliasResponse(BaseModel):
     altas: int
     medias: int
     anomalias: list[AnomaliaDetectada]
+
+
+class SemanaHistorial(BaseModel):
+    semana: date
+    unidades: float
+    origen: Literal["real", "simulado"] | None = None
+
+
+class PrediccionRequest(BaseModel):
+    productId: int
+    unitType: Literal["UNIDAD", "KILOGRAMO"]
+    semanaObjetivo: date
+    historialSemanas: list[SemanaHistorial]
+
+
+class PrediccionResponse(BaseModel):
+    productId: int
+    unitType: str
+    semanaObjetivo: date
+    unidadesPredichas: float
+    modelo: str
+    probabilidad: float
+    version: str
+    fechaHora: datetime
+    origen: Literal["modelo"] = "modelo"

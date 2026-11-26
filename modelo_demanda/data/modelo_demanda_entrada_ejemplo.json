@@ -1,0 +1,55 @@
+{
+  "productId": 1,
+  "unitType": "UNIDAD",
+  "semanaObjetivo": "2026-08-17",
+  "historialSemanas": [
+    {
+      "semana": "2026-05-25",
+      "unidades": 2.0
+    },
+    {
+      "semana": "2026-06-01",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-06-08",
+      "unidades": 2.0
+    },
+    {
+      "semana": "2026-06-15",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-06-22",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-06-29",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-07-06",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-07-13",
+      "unidades": 2.0
+    },
+    {
+      "semana": "2026-07-20",
+      "unidades": 1.0
+    },
+    {
+      "semana": "2026-07-27",
+      "unidades": 0.0
+    },
+    {
+      "semana": "2026-08-03",
+      "unidades": 2.0
+    },
+    {
+      "semana": "2026-08-10",
+      "unidades": 1.0
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "variable": "media_movil_4",
+    "importancia": 0.7357
+  },
+  {
+    "variable": "lag_1",
+    "importancia": 0.0384
+  },
+  {
+    "variable": "unit_type",
+    "importancia": 0.0289
+  },
+  {
+    "variable": "lag_2",
+    "importancia": 0.0261
+  },
+  {
+    "variable": "semana_anio_cos",
+    "importancia": 0.0083
+  },
+  {
+    "variable": "semana_anio_sin",
+    "importancia": 0.0
+  }
+]

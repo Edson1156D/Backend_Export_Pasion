@@ -1,0 +1,20 @@
+{
+  "productId": 1,
+  "unitType": "UNIDAD",
+  "semanaObjetivo": "2026-08-17",
+  "unidadesPredichas": 2.0,
+  "probabilidad": 0.9141,
+  "version": "modelo_demanda-87971231c141",
+  "fechaHora": "2026-11-26T16:26:32.935552+00:00",
+  "modelo": "modelo_demanda.joblib",
+  "sha256": "87971231c14130de13631f8d8cd38eca7382c232b2cf91921fcf7c996d3c6f17",
+  "contrato": "backend:app.ml.contrato_modelo",
+  "features": [
+    "lag_1",
+    "lag_2",
+    "media_movil_4",
+    "semana_anio_sin",
+    "semana_anio_cos",
+    "unit_type"
+  ]
+}

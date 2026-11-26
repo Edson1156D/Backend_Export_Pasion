@@ -1,0 +1,48 @@
+{
+  "semilla": 42,
+  "semanas_solicitadas": 52,
+  "primera_semana": "2025-12-01",
+  "ultima_semana": "2026-11-23",
+  "filas_totales": 312,
+  "filas_por_origen": {
+    "real": 0,
+    "simulado": 312
+  },
+  "productos": 6,
+  "parametros_por_producto": {
+    "1": {
+      "tamano_pedido": 1.0,
+      "fraccion_semanas_sin_venta": 0.0,
+      "probabilidad_pico": 0.06
+    },
+    "2": {
+      "tamano_pedido": 2.5,
+      "fraccion_semanas_sin_venta": 0.0,
+      "probabilidad_pico": 0.06
+    },
+    "3": {
+      "tamano_pedido": 1.0,
+      "fraccion_semanas_sin_venta": 0.0,
+      "probabilidad_pico": 0.06
+    },
+    "4": {
+      "tamano_pedido": 3.5,
+      "fraccion_semanas_sin_venta": 0.0,
+      "probabilidad_pico": 0.06
+    },
+    "7": {
+      "tamano_pedido": 6.0,
+      "fraccion_semanas_sin_venta": 0.0,
+      "probabilidad_pico": 0.06
+    },
+    "10": {
+      "tamano_pedido": 4.0,
+      "fraccion_semanas_sin_venta": 0.3,
+      "probabilidad_pico": 0.06
+    }
+  },
+  "declaracion": "0/30 registros reales; dataset 100% simulado; sin evidencia de validación MiPYME",
+  "registros_reales": "0/30",
+  "origen_dataset": "100% simulado",
+  "validacion_mipyme": "sin evidencia de validación MiPYME"
+}

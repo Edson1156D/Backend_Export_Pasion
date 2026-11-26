@@ -8,7 +8,6 @@ from fastapi.responses import JSONResponse
 
 import app.modelo  # noqa: F401
 from app.api.v1 import (
-    almacenes,
     analisis,
     auth,
     comercio_exterior,
@@ -20,19 +19,13 @@ from app.api.v1 import (
     ventas,
 )
 from app.core.config import CORS_ORIGINS
+from app.core.errores import ErrorDeNegocio, manejar_error_de_negocio
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("eip.backend")
-
-
-class ErrorDeNegocio(Exception):
-    def __init__(self, mensaje: str, codigo_estado: int = 400):
-        self.mensaje = mensaje
-        self.codigo_estado = codigo_estado
-        super().__init__(mensaje)
 
 
 async def manejar_http_exception(request: Request, exc: HTTPException):
@@ -42,17 +35,22 @@ async def manejar_http_exception(request: Request, exc: HTTPException):
     )
 
 
-async def manejar_error_de_negocio(request: Request, exc: ErrorDeNegocio):
-    return JSONResponse(
-        status_code=exc.codigo_estado,
-        content={"detail": exc.mensaje},
-    )
-
-
 async def manejar_validacion(request: Request, exc: RequestValidationError):
+    errores = exc.errors()
+    if not errores:
+        mensaje = "Solicitud inválida"
+    else:
+        primer = errores[0]
+        campo = ".".join(
+            str(parte) for parte in primer.get("loc", ())
+            if parte not in ("body", "query", "path")
+        )
+        mensaje = primer.get("msg", "Solicitud inválida")
+        if campo:
+            mensaje = f"{campo}: {mensaje}"
     return JSONResponse(
         status_code=422,
-        content={"detail": exc.errors()},
+        content={"detail": mensaje},
     )
 
 
@@ -118,7 +116,6 @@ app.include_router(productos.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(movimientos.router, prefix="/api/v1")
 app.include_router(usuarios.router, prefix="/api/v1")
-app.include_router(almacenes.router, prefix="/api/v1")
 app.include_router(ventas.router, prefix="/api/v1")
 app.include_router(inventario.router, prefix="/api/v1")
 app.include_router(comercio_exterior.router, prefix="/api/v1")

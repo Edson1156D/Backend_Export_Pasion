@@ -19,14 +19,3 @@ class Producto(Base):
     min_stock_alert = Column(Numeric, nullable=False)
     is_active = Column(Boolean)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-
-class StockPorAlmacen(Base):
-    """Tabla real `product_stock_by_warehouse` (ya existe). La mantiene el trigger de los movimientos."""
-    __tablename__ = "product_stock_by_warehouse"
-
-    id = Column(Integer, primary_key=True)
-    product_id = Column(Integer, nullable=False)
-    warehouse_id = Column(Integer, nullable=False)
-    stock = Column(Numeric, nullable=False)
-    updated_at = Column(DateTime(timezone=True))

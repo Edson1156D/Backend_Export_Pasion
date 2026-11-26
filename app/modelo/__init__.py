@@ -4,7 +4,6 @@ from app.modelo import (  # noqa: F401
     usuarios,
     proveedores,
     socios_comerciales,
-    almacenes,
     contadores,
     entradas,
     lotes,

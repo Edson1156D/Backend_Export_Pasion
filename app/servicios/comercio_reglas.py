@@ -1,13 +1,12 @@
 """
 Comercio exterior - reglas puras (sin base de datos ni FastAPI).
 
-Sin tablas propias, una operación se guarda como un grupo de movimientos con el mismo
-`sale_group_id` (el folio):
-- Exportación = VENTA_MAYORISTA en USD, con el país del socio como país de destino.
-  `unit_sold_price` guarda el precio en dólares.
-- Importación = INGRESO en USD. `unit_cost_price` guarda el costo en SOLES (precio USD x tipo
-  de cambio), como en el resto del sistema; el precio en dólares se recupera dividiendo.
-- Socio, incoterm, transporte y notas van en `reason` (máx. 150): "socio=..;inc=..;trans=..;notas=..".
+Una operación se guarda como un grupo de movimientos con el mismo `folio`:
+- Exportación = VENTA_MAYORISTA con `unit_price_usd`; el frente lo muestra como exportación.
+- Importación = INGRESO con `unit_price_usd`. `unit_cost_price` guarda el costo en soles y el
+  precio en dólares se recupera dividiendo por `exchange_rate`.
+- Socio, país, incoterm, transporte y notas van en `reason` (máx. 150):
+  "socio=..;pais=..;inc=..;trans=..;notas=..".
 - `exchange_rate` son soles por dólar.
 Los errores se lanzan como ReglaComercio(codigo, mensaje) y la ruta los vuelve HTTPException.
 """
@@ -106,8 +105,8 @@ def validar_socio(tipo: str, socio: dict | None) -> dict:
 
 # --- formato en `reason` / folio / fecha -----------------------------------
 
-def armar_reason(*, socio: str, incoterm: str | None, medio: str | None, notas: str | None) -> str:
-    partes = [f"socio={_limpio(socio)}"]
+def armar_reason(*, socio: str, pais: str, incoterm: str | None, medio: str | None, notas: str | None) -> str:
+    partes = [f"socio={_limpio(socio)}", f"pais={_limpio(pais)}"]
     if incoterm:
         partes.append(f"inc={incoterm}")
     if medio:
@@ -126,8 +125,8 @@ def armar_reason(*, socio: str, incoterm: str | None, medio: str | None, notas: 
 
 def leer_reason(reason: str | None) -> dict:
     """Inverso de armar_reason. Un texto con otro formato devuelve todo en None."""
-    datos = {"socio": None, "incoterm": None, "transporte": None, "notas": None}
-    claves = {"socio": "socio", "inc": "incoterm", "trans": "transporte", "notas": "notas"}
+    datos = {"socio": None, "pais": None, "incoterm": None, "transporte": None, "notas": None}
+    claves = {"socio": "socio", "pais": "pais", "inc": "incoterm", "trans": "transporte", "notas": "notas"}
     for parte in (reason or "").split(";"):
         clave, separador, valor = parte.partition("=")
         if separador and clave in claves and valor.strip():
@@ -154,7 +153,7 @@ def agrupar_operaciones(filas: list[dict], socios: list[dict] | None = None) -> 
     grupos: dict[str, list[dict]] = {}
     for fila in filas:
         if armar_movimiento(fila)["movementType"] in TIPOS_OPERACION:
-            clave = (fila.get("sale_group_id") or "").strip() or f"mov-{fila['id']}"
+            clave = str(fila.get("folio") or fila.get("sale_group_id") or f"mov-{fila['id']}").strip()
             grupos.setdefault(clave, []).append(fila)
 
     resultado: list[tuple[tuple, dict]] = []
@@ -176,22 +175,24 @@ def agrupar_operaciones(filas: list[dict], socios: list[dict] | None = None) -> 
             detalle.append({
                 "producto": {"id": mov["productId"], "name": mov["productName"], "sku": mov["sku"],
                              "unitType": mov["unitType"]},
-                "cantidad": mov["quantity"],
+                "cantidad": abs(mov["quantity"]),
                 "precioUSD": precio,
-                "subtotalUSD": round(precio * mov["quantity"], 2),
+                "subtotalUSD": round(precio * abs(mov["quantity"]), 2),
             })
 
         total_usd = round(sum(l["subtotalUSD"] for l in detalle), 2)
         cabecera = leer_reason(primera.get("reason"))
-        nombre = cabecera["socio"] or SOCIO_SIN_REGISTRAR
-        socio = por_nombre(cabecera["socio"], socios)
+        nombre_socio = cabecera["socio"] or _limpio(primera.get("supplier_name"))
+        nombre = nombre_socio or SOCIO_SIN_REGISTRAR
+        socio = por_nombre(nombre_socio, socios)
         operacion = {
             "id": primera["id"],
-            "folio": (primera.get("sale_group_id") or "").strip() or f"MOV-{primera['id']}",
+            "folio": armar_movimiento(primera)["folio"] or f"MOV-{primera['id']}",
             "fecha": primera["created_at"].astimezone(ZONA).date().isoformat(),
             "tipo": tipo,
             "socioComercial": {"id": socio["id"] if socio else 0, "nombre": nombre,
-                               "pais": (primera.get("destination_country") or "").strip() or "—"},
+                "pais": cabecera["pais"] or (socio["pais"] if socio else "—")},
+
             "incoterm": cabecera["incoterm"],
             "medioTransporte": cabecera["transporte"],
             "tipoCambio": tasa,

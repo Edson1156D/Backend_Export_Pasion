@@ -6,13 +6,12 @@ HTTPException con `detail` de texto, que es lo que el front muestra tal cual.
 """
 import math
 import re
-from datetime import datetime
 
 CANALES = ("tienda", "feria", "digital", "otro")
 METODOS_PAGO = ("efectivo", "billetera-digital")
-TIPO_MOVIMIENTO_POS = "VENTA_MINORISTA"
+TIPO_MOVIMIENTO_POS = "VENTA"
 MAX_LINEAS = 50
-MAX_CANTIDAD = 9_999_999.999
+MAX_CANTIDAD = 9_999_999.99
 
 # La BD no tiene columnas para canal y método de pago: se guardan en `reason`.
 _REASON_RE = re.compile(r"^canal=([a-z]+);pago=([a-z-]+)(?:;con=(\d+(?:\.\d+)?))?$")
@@ -40,9 +39,9 @@ def validar_items(items: list[tuple[int, float]]) -> dict[int, float]:
     for product_id, cantidad in items:
         if not _cantidad_valida(cantidad) or cantidad <= 0:
             raise ReglaVenta(422, "La cantidad debe ser mayor a 0")
-        if abs(cantidad * 1000 - round(cantidad * 1000)) > 1e-6:
-            raise ReglaVenta(422, "La cantidad admite hasta 3 decimales")
-        acumulado[product_id] = round(acumulado.get(product_id, 0.0) + cantidad, 3)
+        if abs(cantidad * 100 - round(cantidad * 100)) > 1e-6:
+            raise ReglaVenta(422, "La cantidad admite hasta 2 decimales")
+        acumulado[product_id] = round(acumulado.get(product_id, 0.0) + cantidad, 2)
 
     if any(c > MAX_CANTIDAD for c in acumulado.values()):
         raise ReglaVenta(422, "La cantidad es demasiado grande")
@@ -74,25 +73,9 @@ def validar_pago(*, tipo_venta: str | None, metodo_pago: str | None, pago_con: f
     return {"canal": canal, "metodo": metodo, "pago_con": round(pago_con, 2), "vuelto": round(pago_con - total, 2)}
 
 
-def _formato(cantidad: float) -> str:
-    return f"{cantidad:.3f}".rstrip("0").rstrip(".")
-
-
-def validar_stock(solicitado: dict[int, float], disponible: dict[int, float], nombres: dict[int, str]) -> None:
-    """409 si algún producto no alcanza en el almacén; lista todos los que faltan."""
-    faltantes = []
-    for product_id, cantidad in sorted(solicitado.items()):
-        hay = disponible.get(product_id, 0.0)
-        if round(cantidad, 3) > round(hay, 3):
-            nombre = nombres.get(product_id, f"producto {product_id}")
-            faltantes.append(f"{nombre}: disponible {_formato(hay)}, solicitado {_formato(cantidad)}")
-    if faltantes:
-        raise ReglaVenta(409, "Stock insuficiente de " + "; ".join(faltantes))
-
-
-def generar_folio(ahora: datetime, sufijo: str) -> str:
-    """Un identificador legible y único por venta; `ahora` debe venir en hora de Lima."""
-    return f"V-{ahora:%Y%m%d%H%M%S}-{sufijo.upper()}"
+def generar_folio(id_venta: int) -> str:
+    """Folio legible y único; se llama después de flush() para tener el id de la venta."""
+    return f"BLT-{id_venta:04d}"
 
 
 def codificar_reason(canal: str, metodo: str, pago_con: float | None) -> str:

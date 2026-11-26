@@ -6,7 +6,7 @@ Reciben las líneas de venta ya leídas y devuelven los bloques del contrato
 llaves ya en camelCase.
 
 Supuestos (ajustables aquí):
-- Venta = movimiento cuyo tipo está en TIPOS_VENTA (hoy solo VENTA_MAYORISTA).
+- Venta = movimiento cuyo tipo está en TIPOS_VENTA; la cantidad del ledger se toma en valor absoluto.
 - El precio de venta se convierte a soles multiplicando por `exchange_rate`.
   El costo unitario ya está en soles y no se convierte.
 - Una venta (operación) es un `sale_group_id`; sin grupo, cada fila es una venta.
@@ -52,7 +52,7 @@ class ProductoStock:
 def crear_linea(
     *,
     mov_id: int,
-    sale_group_id: str | None,
+    sale_group_id: str | int | None,
     product_id: int,
     nombre: str,
     sku: str,
@@ -68,16 +68,16 @@ def crear_linea(
     precio = precio_unit if precio_unit is not None else (precio_lista or 0.0)
     costo = costo_unit if costo_unit is not None else (costo_lista or 0.0)
     tipo_cambio = tasa if tasa and tasa > 0 else 1.0
-    grupo = (sale_group_id or "").strip()
+    grupo = "" if sale_group_id is None else str(sale_group_id).strip()
     return LineaVenta(
         venta_id=grupo or f"mov-{mov_id}",
         product_id=product_id,
         nombre=nombre,
         sku=sku,
         fecha=fecha.astimezone(ZONA),
-        cantidad=float(cantidad),
-        total=float(cantidad) * float(precio) * float(tipo_cambio),
-        costo=float(cantidad) * float(costo),
+        cantidad=abs(float(cantidad)),
+        total=abs(float(cantidad)) * float(precio) * float(tipo_cambio),
+        costo=abs(float(cantidad)) * float(costo),
     )
 
 

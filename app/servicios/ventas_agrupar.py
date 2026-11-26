@@ -17,14 +17,22 @@ METODO_PAGO_SIN_DATO = "sin registrar"
 
 
 def _clave_grupo(fila: dict) -> str:
-    return (fila.get("sale_group_id") or "").strip() or f"mov-{fila['id']}"
+    folio = fila.get("folio")
+    if folio:
+        return str(folio).strip()
+    sale_group_id = fila.get("sale_group_id")
+    return str(sale_group_id) if sale_group_id is not None else f"mov-{fila['id']}"
 
 
 def agrupar_ventas(filas: list[dict]) -> list[dict]:
     """`filas` son las columnas de inventory_movements + responsable, producto, sku, unit_type, precio_lista."""
     grupos: dict[str, list[dict]] = {}
     for fila in filas:
-        tipo = tipo_para_front(fila.get("movement_type"), fila.get("destination_country"), fila.get("currency"))
+        precio_usd = fila.get("unit_price_usd")
+        tipo = tipo_para_front(
+            fila.get("movement_type"),
+            None if precio_usd is None else float(precio_usd),
+        )
         if tipo == "venta":
             grupos.setdefault(_clave_grupo(fila), []).append(fila)
 
@@ -45,15 +53,15 @@ def agrupar_ventas(filas: list[dict]) -> list[dict]:
                 "sku": mov["sku"],
                 "unitType": mov["unitType"],
                 "unitPrice": precio,
-                "quantity": mov["quantity"],
+                "quantity": abs(mov["quantity"]),
             })
 
-        total = round(sum(i["unitPrice"] * i["quantity"] for i in items), 2)
+        total = round(sum(i["unitPrice"] * abs(i["quantity"]) for i in items), 2)
         base = armar_movimiento(primera)
-        folio = (primera.get("sale_group_id") or "").strip() or f"MOV-{primera['id']}"
+        folio = armar_movimiento(primera)["folio"] or f"MOV-{primera['id']}"
         pago = decodificar_reason(primera.get("reason"))
         venta = {
-            "id": primera["id"],
+            "id": primera.get("sale_id") or primera["id"],
             "items": items,
             "tipoVenta": pago["canal"] if pago else (base["tipoVenta"] or "venta").lower(),
             "metodoPago": pago["pago"] if pago else METODO_PAGO_SIN_DATO,

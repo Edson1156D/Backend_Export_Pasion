@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,11 +15,11 @@ from app.esquemas.productos import (
     categoria_a_out,
     producto_a_out,
 )
-from app.modelo.movimientos import MovimientoInventario
 from app.modelo.categorias import Categoria
-from app.modelo.productos import Producto, StockPorAlmacen
+from app.modelo.lotes import Lote
+from app.modelo.movimientos import MovimientoInventario
+from app.modelo.productos import Producto
 from app.servicios import productos_reglas as reglas
-from decimal import Decimal
 
 
 # Lectura para cualquier usuario con sesión (el POS y el catálogo la necesitan).
@@ -62,6 +64,12 @@ async def _contar_movimientos(db: AsyncSession, producto_id: int) -> int:
         MovimientoInventario.product_id == producto_id
     )
     return (await db.execute(consulta)).scalar_one()
+
+
+async def _contar_lotes(db: AsyncSession, producto_id: int) -> int:
+    consulta = select(func.count()).select_from(Lote).where(Lote.product_id == producto_id)
+    return (await db.execute(consulta)).scalar_one()
+
 
 @router.get("/productos", response_model=list[ProductoOut])
 async def listar_productos(db: AsyncSession = Depends(get_db)):
@@ -124,10 +132,11 @@ async def actualizar_producto(
         minimo = reglas.validar_stock_minimo(cambios["minStockAlert"]) if "minStockAlert" in cambios else None
         if "unitType" in cambios:
             reglas.validar_unidad(cambios["unitType"])
+            historial = await _contar_movimientos(db, producto.id) + await _contar_lotes(db, producto.id)
             reglas.validar_cambio_unidad(
                 unidad_actual=(producto.unit_type or "").strip().upper(),
                 unidad_nueva=cambios["unitType"],
-                movimientos=await _contar_movimientos(db, producto.id),
+                movimientos=historial,
             )
         if precio is not None or "isActive" in cambios:
             reglas.validar_activacion(
@@ -165,22 +174,14 @@ async def eliminar_producto(producto_id: int, db: AsyncSession = Depends(get_db)
     producto = await _buscar(db, producto_id)
 
     movimientos = await _contar_movimientos(db, producto.id)
-    filas_con_stock = (
-        await db.execute(
-            select(func.count()).select_from(StockPorAlmacen).where(
-                StockPorAlmacen.product_id == producto.id, StockPorAlmacen.stock != 0
-            )
-        )
-    ).scalar_one()
-    hay_stock = float(producto.current_stock or 0) != 0 or filas_con_stock > 0
+    lotes = await _contar_lotes(db, producto.id)
+    hay_stock = float(producto.current_stock or 0) != 0
 
     try:
-        reglas.validar_eliminacion(movimientos=movimientos, hay_stock=hay_stock)
+        reglas.validar_eliminacion(movimientos=movimientos + lotes, hay_stock=hay_stock)
     except reglas.ReglaProducto as error:
         raise _http(error)
 
-    # Solo quedan filas de stock en cero (p. ej. sembradas al crear la base): se limpian.
-    await db.execute(delete(StockPorAlmacen).where(StockPorAlmacen.product_id == producto.id))
     await db.delete(producto)
     await _guardar(db, "No se puede eliminar: el producto está en uso; desactívalo en su lugar")
 

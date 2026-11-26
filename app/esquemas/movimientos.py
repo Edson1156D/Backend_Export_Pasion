@@ -19,6 +19,8 @@ class MovimientoOut(BaseModel):
     unitSoldPrice: float | None = None
     unitCostPrice: float | None = None
     wasteType: str | None = None
+    saleGroupId: int | None = None
+    proveedor: str | None = None
     folio: str | None = None
     unitPriceUSD: float | None = None
     tipoCambio: float | None = None

@@ -14,16 +14,15 @@ from app.esquemas.ventas import VentaCrear, VentaOut
 from app.modelo.movimientos import MovimientoInventario as Mov
 from app.modelo.productos import Producto
 from app.modelo.usuarios import Usuario
+from app.modelo.ventas import DetalleVenta, Venta
 from app.servicios import ventas_reglas as reglas
-from app.servicios.almacen_consultas import almacen_principal_id, stock_disponible
-from app.servicios.almacen_reglas import ReglaAlmacen
-from app.servicios.dashboard_calculos import ZONA
+from app.servicios.inventario import consumir_lotes
 from app.servicios.ventas_agrupar import agrupar_ventas
 
 router = APIRouter(tags=["ventas"])
 
 # Se leen todos los tipos de venta y agrupar_ventas descarta las exportaciones.
-TIPOS_VENTA_BD = ("VENTA_MAYORISTA", "VENTA_MINORISTA")
+TIPOS_VENTA_BD = ("VENTA", "VENTA_MAYORISTA", "VENTA_MINORISTA")
 MAX_LINEAS = 5000      # las más recientes; una venta en el corte podría salir incompleta
 
 
@@ -32,7 +31,9 @@ async def _leer_ventas(db: AsyncSession, usuario_id: int | None = None) -> list[
         select(
             Mov.id, Mov.product_id, Mov.movement_type, Mov.quantity, Mov.created_at,
             Mov.reason, Mov.unit_sold_price, Mov.unit_cost_price, Mov.waste_type,
-            Mov.sale_group_id, Mov.currency, Mov.exchange_rate, Mov.destination_country,
+            Mov.sale_group_id, Mov.folio, Mov.supplier_name, Mov.unit_price_usd,
+            Mov.exchange_rate,
+            Venta.id.label("sale_id"),
             Usuario.full_name.label("responsable"),
             Producto.name.label("producto"),
             Producto.sku,
@@ -40,12 +41,13 @@ async def _leer_ventas(db: AsyncSession, usuario_id: int | None = None) -> list[
             Producto.sale_price.label("precio_lista"),
         )
         .select_from(Mov)
-        .outerjoin(Usuario, Usuario.id == Mov.user_id)
+        .outerjoin(Usuario, Usuario.id == Mov.responsable_id)
         .outerjoin(Producto, Producto.id == Mov.product_id)
+        .outerjoin(Venta, Venta.id == Mov.sale_group_id)
         .where(func.upper(func.trim(Mov.movement_type)).in_(TIPOS_VENTA_BD))
     )
     if usuario_id is not None:
-        consulta = consulta.where(Mov.user_id == usuario_id)
+        consulta = consulta.where(Mov.responsable_id == usuario_id)
 
     consulta = consulta.order_by(Mov.created_at.desc(), Mov.id.desc()).limit(MAX_LINEAS)
     filas = (await db.execute(consulta)).all()
@@ -73,15 +75,12 @@ async def registrar_venta(
     actual: dict = Depends(requiere_roles("ADMIN", "VENDEDOR")),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Registra una venta del punto de venta. El servidor pone los precios, valida el stock del
-    almacén principal y escribe una línea VENTA_MINORISTA por producto; el trigger de la base
-    descuenta el stock (el backend NO lo toca).
-    """
+    """Registra una venta del POS: guarda la boleta y sus snapshots, consume lotes FIFO y escribe una línea por producto."""
     try:
         pedido = reglas.validar_items([(i.productId, i.quantity) for i in datos.items])
 
-        encontrados = (await db.execute(select(Producto).where(Producto.id.in_(list(pedido))))).scalars().all()
+        consulta_productos = select(Producto).where(Producto.id.in_(list(pedido))).with_for_update()
+        encontrados = (await db.execute(consulta_productos)).scalars().all()
         productos = {p.id: p for p in encontrados}
         inexistentes = sorted(set(pedido) - set(productos))
         if inexistentes:
@@ -98,39 +97,63 @@ async def registrar_venta(
             tipo_venta=datos.tipoVenta, metodo_pago=datos.metodoPago, pago_con=datos.pagoCon, total=total
         )
 
-        almacen_id = await almacen_principal_id(db)
-        disponible = await stock_disponible(db, almacen_id, list(pedido))
-        reglas.validar_stock(pedido, disponible, {pid: p.name for pid, p in productos.items()})
-    except (reglas.ReglaVenta, ReglaAlmacen) as error:
+    except reglas.ReglaVenta as error:
         raise HTTPException(status_code=error.codigo, detail=error.mensaje)
 
+    costos = {product_id: producto.cost_price for product_id, producto in productos.items()}
     ahora = datetime.now(timezone.utc)
-    folio = reglas.generar_folio(ahora.astimezone(ZONA), uuid.uuid4().hex[:4])
     motivo = reglas.codificar_reason(pago["canal"], pago["metodo"], pago["pago_con"])
+
+    venta = Venta(
+        folio=f"TMP-{uuid.uuid4().hex}",
+        sale_type=pago["canal"],
+        payment_method=pago["metodo"],
+        subtotal=Decimal(str(total)),
+        total=Decimal(str(total)),
+        paid_with=None if pago["pago_con"] is None else Decimal(str(pago["pago_con"])),
+        change_amount=None if pago["vuelto"] is None else Decimal(str(pago["vuelto"])),
+        responsable_id=actual["id"],
+        created_at=ahora,
+    )
+    db.add(venta)
+    await db.flush()
+    venta.folio = reglas.generar_folio(venta.id)
+
+    db.add_all(
+        DetalleVenta(
+            sale_id=venta.id,
+            product_id=product_id,
+            name=productos[product_id].name,
+            sku=productos[product_id].sku,
+            unit_type=productos[product_id].unit_type,
+            unit_price=productos[product_id].sale_price,
+            quantity=Decimal(str(round(cantidad, 2))),
+        )
+        for product_id, cantidad in pedido.items()
+    )
 
     movimientos = [
         Mov(
             product_id=product_id,
-            user_id=actual["id"],
+            responsable_id=actual["id"],
             movement_type=reglas.TIPO_MOVIMIENTO_POS,
-            quantity=Decimal(str(round(cantidad, 3))),
+            quantity=-Decimal(str(round(cantidad, 2))),
             reason=motivo,
             created_at=ahora,
-            unit_sold_price=productos[product_id].sale_price,     # precio del servidor, no del cliente
-            unit_cost_price=productos[product_id].cost_price,
-            sale_group_id=folio,
-            origin_warehouse_id=almacen_id,                       # sin destino: es una salida definitiva
-            destination_warehouse_id=None,
-            currency="PEN",
+            unit_sold_price=productos[product_id].sale_price,
+            unit_cost_price=costos[product_id],
+            sale_group_id=venta.id,
+            folio=venta.folio,
             exchange_rate=Decimal("1"),
-            destination_country="Peru",
         )
         for product_id, cantidad in pedido.items()
     ]
     db.add_all(movimientos)
     try:
-        await db.flush()      # asigna los id de cada línea
-        await db.commit()     # libera el bloqueo del stock
+        for product_id, cantidad in pedido.items():
+            await consumir_lotes(db, product_id=product_id, cantidad=Decimal(str(round(cantidad, 2))))
+        await db.flush()
+        await db.commit()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="No se pudo registrar la venta; inténtalo de nuevo")
@@ -138,10 +161,11 @@ async def registrar_venta(
     usuario = await obtener_usuario_por_id(db, actual["id"])
     filas = [
         {
-            "id": m.id, "product_id": m.product_id, "movement_type": m.movement_type, "quantity": m.quantity,
+            "id": m.id, "sale_id": venta.id, "product_id": m.product_id,
+            "movement_type": m.movement_type, "quantity": m.quantity,
             "created_at": ahora, "reason": m.reason, "unit_sold_price": m.unit_sold_price,
-            "unit_cost_price": m.unit_cost_price, "waste_type": None, "sale_group_id": folio,
-            "currency": "PEN", "exchange_rate": Decimal("1"), "destination_country": "Peru",
+            "unit_cost_price": m.unit_cost_price, "waste_type": None, "sale_group_id": venta.id,
+            "folio": venta.folio, "exchange_rate": Decimal("1"), "unit_price_usd": None,
             "responsable": usuario.full_name if usuario else None,
             "producto": productos[m.product_id].name, "sku": productos[m.product_id].sku,
             "unit_type": productos[m.product_id].unit_type, "precio_lista": productos[m.product_id].sale_price,

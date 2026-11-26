@@ -13,7 +13,7 @@ MIN_NOMBRE = 3
 MAX_NOMBRE = 150
 MAX_SKU = 50
 MAX_PRECIO = 9_999_999.99
-MAX_STOCK_MINIMO = 9_999_999.999     # igual que el máximo de `quantity` en los movimientos
+MAX_STOCK_MINIMO = 9_999_999.99      # igual que el máximo de `quantity` en los movimientos
 
 
 class ReglaProducto(Exception):
@@ -56,7 +56,7 @@ def validar_precio(valor: float | None) -> float:
 
 
 def validar_stock_minimo(valor: float | None) -> float:
-    return round(_numero_valido(valor, "El stock mínimo", MAX_STOCK_MINIMO), 3)
+    return round(_numero_valido(valor, "El stock mínimo", MAX_STOCK_MINIMO), 2)
 
 
 def validar_unidad(unidad: str | None) -> str:

@@ -1,21 +1,7 @@
-"""
-Socios comerciales (clientes del exterior y proveedores), guardados como filas de la tabla
-`warehouses` cuyo nombre empieza por "SOCIO:". No hace falta crear tablas: agregar un socio es
-agregar una fila (por la API o con un INSERT). Todo el sistema ignora estas filas como almacén.
-
-    INSERT INTO warehouses (name, country, is_temporary, created_at)
-    VALUES ('SOCIO: Gem Traders LLC', 'United States', false, now());
-
-El `id` del socio es el `id` de la fila. El historial guarda el NOMBRE del socio (no el id): si
-renombras un socio, sus operaciones antiguas se siguen mostrando con el nombre que tenían.
-Lógica pura: sin base de datos ni FastAPI.
-"""
-from app.servicios.almacen_reglas import PREFIJO_SOCIO, es_socio
-
 MIN_NOMBRE = 3
-MAX_NOMBRE = 100 - len(PREFIJO_SOCIO) - 1      # `name` es varchar(100): "SOCIO: " + nombre
+MAX_NOMBRE = 255
 MIN_PAIS = 2
-MAX_PAIS = 50                                  # `country` es varchar(50)
+MAX_PAIS = 120
 
 
 class ReglaSocio(Exception):
@@ -25,20 +11,16 @@ class ReglaSocio(Exception):
         self.mensaje = mensaje
 
 
-def desde_almacen(fila: dict) -> dict | None:
-    """Convierte una fila de `warehouses` en socio; None si es un almacén de verdad."""
-    nombre = (fila.get("name") or "").strip()
-    if not es_socio(nombre):
+def desde_fila(fila: dict) -> dict | None:
+    nombre = " ".join((fila.get("name") or "").split())
+    pais = " ".join((fila.get("country") or "").split())
+    if not nombre or not pais:
         return None
-    return {
-        "id": fila["id"],
-        "nombre": " ".join(nombre[len(PREFIJO_SOCIO):].split()),
-        "pais": (fila.get("country") or "").strip(),
-    }
+    return {"id": fila["id"], "nombre": nombre, "pais": pais}
 
 
 def listar(filas: list[dict]) -> list[dict]:
-    socios = (desde_almacen(fila) for fila in filas)
+    socios = (desde_fila(fila) for fila in filas)
     return sorted((s for s in socios if s), key=lambda s: s["id"])
 
 
@@ -51,11 +33,6 @@ def por_nombre(nombre: str | None, socios: list[dict]) -> dict | None:
     return next((s for s in socios if " ".join(s["nombre"].split()).lower() == buscado), None)
 
 
-def nombre_de_almacen(nombre: str) -> str:
-    """El valor de `warehouses.name` para un socio."""
-    return f"{PREFIJO_SOCIO} {nombre}"
-
-
 def validar_nuevo(nombre: str | None, pais: str | None, existentes: list[dict]) -> tuple[str, str]:
     limpio = " ".join((nombre or "").split())
     pais_limpio = " ".join((pais or "").split())
@@ -64,7 +41,6 @@ def validar_nuevo(nombre: str | None, pais: str | None, existentes: list[dict]) 
     if len(limpio) > MAX_NOMBRE:
         raise ReglaSocio(422, f"El nombre no puede superar los {MAX_NOMBRE} caracteres")
     if ";" in limpio:
-        # ';' separa los datos que se guardan en `reason`: rompería el vínculo con el historial
         raise ReglaSocio(422, "El nombre no puede contener el signo ';'")
     if not (MIN_PAIS <= len(pais_limpio) <= MAX_PAIS):
         raise ReglaSocio(422, f"El país debe tener entre {MIN_PAIS} y {MAX_PAIS} caracteres")

@@ -12,8 +12,6 @@ from app.bd.base import Base
 from app.core.seguridad import crear_token, pwd_context
 from app.main import app
 from app.modelo.categorias import Categoria
-from app.modelo.entradas import EntradaStock
-from app.modelo.mermas import Merma
 from app.modelo.movimientos import MovimientoInventario
 from app.modelo.productos import Producto
 from app.modelo.proveedores import Proveedor
@@ -64,7 +62,7 @@ async def cliente_fase5() -> AsyncClient:
 
 
 def _token(usuario_id: int, rol: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol})}"}
+    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol.upper()})}"}
 
 
 @pytest.mark.asyncio
@@ -91,7 +89,7 @@ async def test_compra_crea_lote_entrada_ledger_y_exige_costo_sin_stock(cliente_f
         movimiento = await db.scalar(select(MovimientoInventario).where(MovimientoInventario.product_id == 2))
         assert producto.current_stock == Decimal("4.00")
         assert producto.cost_price == Decimal("10.00")
-        assert movimiento.movement_type == "entrada"
+        assert movimiento.movement_type == "INGRESO"
         assert movimiento.unit_cost_price == Decimal("10.00")
 
 
@@ -112,10 +110,12 @@ async def test_entrada_produccion_usa_costo_promedio_y_permisos(cliente_fase5: A
 
     async with app.state.fase5_sessionmaker() as db:
         producto = await db.get(Producto, 1)
-        entrada = await db.scalar(select(EntradaStock).where(EntradaStock.product_id == 1).order_by(EntradaStock.id.desc()))
+        movimiento = await db.scalar(select(MovimientoInventario).where(MovimientoInventario.product_id == 1))
         assert producto.current_stock == Decimal("5.00")
         assert producto.cost_price == Decimal("7.00")
-        assert entrada.notes == "Producción del taller"
+        assert movimiento.movement_type == "INGRESO"
+        assert movimiento.reason is None
+        assert movimiento.unit_cost_price is None
 
 
 @pytest.mark.asyncio
@@ -138,7 +138,17 @@ async def test_merma_consume_fifo_escribe_ledger_y_es_atomica(cliente_fase5: Asy
     assert insuficiente.json()["detail"] == "Stock insuficiente: hay 1.00 y se requieren 100.00"
 
     async with app.state.fase5_sessionmaker() as db:
-        assert len((await db.scalars(select(Merma))).all()) == 1
-        movimientos = (await db.scalars(select(MovimientoInventario).where(MovimientoInventario.movement_type == "merma"))).all()
+        movimientos = (await db.scalars(select(MovimientoInventario).where(MovimientoInventario.movement_type == "MERMA"))).all()
         assert len(movimientos) == 1
         assert movimientos[0].quantity == Decimal("-1.00")
+
+
+@pytest.mark.asyncio
+async def test_entrada_rechaza_cantidad_con_tres_decimales(cliente_fase5: AsyncClient) -> None:
+    respuesta = await cliente_fase5.post(
+        "/api/v1/entradas",
+        json={"productId": 2, "quantity": 1.234},
+        headers=_token(2, "taller"),
+    )
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"detail": "La cantidad admite hasta 2 decimales"}

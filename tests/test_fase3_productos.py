@@ -106,7 +106,7 @@ async def test_catalogos_productos_crud_y_numeros(cliente_fase3: AsyncClient):
         headers=admin,
         json={"salePrice": 0},
     )
-    assert activar_sin_precio.status_code == 400
+    assert activar_sin_precio.status_code == 422
     assert activar_sin_precio.json()["detail"] == "Para activar el producto, el precio de venta debe ser mayor a 0"
 
 
@@ -138,4 +138,4 @@ async def test_permisos_y_borrado_con_historial(cliente_fase3: AsyncClient):
         await db.commit()
     eliminado = await cliente_fase3.delete(f"/api/v1/productos/{producto_id}", headers=admin)
     assert eliminado.status_code == 409
-    assert eliminado.json() == {"detail": "No se puede eliminar: el producto tiene movimientos. Desactívalo en su lugar."}
+    assert eliminado.json() == {"detail": "Este producto tiene 1 movimiento registrado y no se puede eliminar; desactívalo en su lugar"}

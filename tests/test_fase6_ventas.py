@@ -62,7 +62,7 @@ async def cliente_fase6() -> AsyncClient:
 
 
 def _token(usuario_id: int, rol: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol})}"}
+    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol.upper()})}"}
 
 
 @pytest.mark.asyncio
@@ -144,3 +144,18 @@ async def test_dos_ventas_simultaneas_del_ultimo_stock_solo_una_gana(cliente_fas
 
     estados = await asyncio.gather(vender(2), vender(3))
     assert sorted(estados) == [201, 409]
+
+
+@pytest.mark.asyncio
+async def test_venta_rechaza_cantidad_con_tres_decimales(cliente_fase6: AsyncClient) -> None:
+    respuesta = await cliente_fase6.post(
+        "/api/v1/ventas",
+        json={
+            "items": [{"productId": 2, "quantity": 1.234}],
+            "tipoVenta": "tienda",
+            "metodoPago": "billetera-digital",
+        },
+        headers=_token(2, "vendedor"),
+    )
+    assert respuesta.status_code == 422
+    assert respuesta.json() == {"detail": "La cantidad admite hasta 2 decimales"}

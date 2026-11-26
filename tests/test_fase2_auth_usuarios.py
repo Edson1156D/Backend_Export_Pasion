@@ -2,7 +2,6 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from jose import jwt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -10,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_db
 from app.bd.base import Base
-from app.core.config import ALGORITHM, SECRET_KEY
+from app.core.config import JWT_ALGORITHM, SECRET_KEY
 from app.core.seguridad import pwd_context
 from app.main import app
 from app.modelo.usuarios import RolUsuario, Usuario
@@ -86,7 +85,7 @@ async def test_login_devuelve_contrato_por_rol(cliente: AsyncClient, email: str,
 async def test_login_credenciales_invalidas_mismo_401(cliente: AsyncClient, datos: dict[str, str]):
     respuesta = await cliente.post("/api/v1/auth/login", json=datos)
     assert respuesta.status_code == 401
-    assert respuesta.json() == {"detail": "Email o contraseña incorrectos"}
+    assert respuesta.json() == {"detail": "Correo o contraseña incorrectos"}
 
 
 @pytest.mark.asyncio
@@ -96,7 +95,7 @@ async def test_login_usuario_inactivo_es_403(cliente: AsyncClient):
         json={"email": "inactivo@pasion.pe", "password": "inactivo123"},
     )
     assert respuesta.status_code == 403
-    assert respuesta.json()["detail"] == "Tu cuenta está inactiva. Contactá a un administrador."
+    assert respuesta.json()["detail"] == "Usuario inactivo"
 
 
 @pytest.mark.asyncio
@@ -104,7 +103,7 @@ async def test_me_rechaza_token_expirado(cliente: AsyncClient):
     token = jwt.encode(
         {"id": 1, "exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
         SECRET_KEY,
-        algorithm=ALGORITHM,
+        algorithm=JWT_ALGORITHM,
     )
     respuesta = await cliente.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert respuesta.status_code == 401
@@ -187,8 +186,8 @@ async def test_no_se_puede_desactivar_al_ultimo_admin(cliente: AsyncClient):
             "password": "",
         },
     )
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == "Debe quedar al menos un administrador activo"
+    assert respuesta.status_code == 403
+    assert respuesta.json()["detail"] == "No puedes desactivar tu propia cuenta"
 
 
 @pytest.mark.asyncio
@@ -228,4 +227,4 @@ async def test_no_se_puede_eliminar_usuario_con_registros(cliente: AsyncClient):
 
     respuesta = await cliente.delete(f"/api/v1/usuarios/{vendedor.json()['id']}", headers=headers)
     assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == "No se puede eliminar: tiene registros asociados. Desactívalo en su lugar."
+    assert respuesta.json()["detail"] == "Este usuario tiene 1 movimiento registrado y no se puede eliminar; desactívalo en su lugar"

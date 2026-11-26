@@ -2,12 +2,14 @@
 
 ## Antes de desplegar
 
-- [ ] Usar Python 3.11+ y ejecutar `pip install -r requirements.txt`.
+- [ ] Usar Python 3.12+ y ejecutar `pip install -r requirements.txt`.
 - [ ] Configurar `DATABASE_URL` únicamente mediante variables de entorno o un gestor de secretos; nunca incluirla en el repositorio.
 - [ ] Generar un `SECRET_KEY` nuevo y privado para el entorno.
-- [ ] Confirmar `ALGORITHM` y `ACCESS_TOKEN_EXPIRE_MINUTES`.
+- [ ] Confirmar `JWT_ALGORITHM` y `JWT_EXPIRE_MINUTES`.
 - [ ] Definir `CORS_ORIGINS` con los orígenes exactos del frontend, sin usar comodines.
 - [ ] Confirmar que `.env` y cualquier archivo con secretos quedan fuera del artefacto y del control de versiones.
+- [ ] Definir `MODELO_HOME=./modelo_demanda` y verificar que `modelo_demanda/models/modelo_demanda.joblib` exista en el repo desplegado.
+- [ ] Confirmar que `modelo_demanda/artifacts/modelo_demanda_predicciones.jsonl` es escribible; cada predicción debe quedar registrada allí.
 - [ ] Revisar una copia de seguridad antes de ejecutar `alembic upgrade head`.
 - [ ] Ejecutar las migraciones desde una versión conocida y verificar su estado.
 - [ ] Ejecutar `python -m scripts.verificar_consistencia` después de migrar.
@@ -24,7 +26,7 @@
 ## Arranque y operación
 
 - [ ] Ejecutar `alembic upgrade head` antes de iniciar la nueva versión.
-- [ ] Iniciar con un servidor ASGI, por ejemplo: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+- [ ] Iniciar con un servidor ASGI, por ejemplo: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 - [ ] Exponer HTTPS mediante el proxy o balanceador de la plataforma.
 - [ ] Configurar reinicio automático y un número adecuado de workers según la capacidad de la base de datos.
 - [ ] Recoger logs sin cuerpos de requests, tokens ni contraseñas.
@@ -37,3 +39,12 @@
 - [ ] Verificar que CORS permite al frontend autorizado y rechaza orígenes no autorizados.
 - [ ] Crear o consultar un producto de prueba según el entorno.
 - [ ] Ejecutar `python -m scripts.verificar_consistencia`.
+
+## Plataforma elegida
+
+- [ ] Frontend: Vercel con Node 20.9+ y `NEXT_PUBLIC_API_URL=https://<backend-render>/api/v1` definida antes del build.
+- [ ] Backend: Render con Python 3.12, build `pip install -r requirements.txt` y start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- [ ] Render: un worker inicialmente, porque la caché de pronósticos es por proceso.
+- [ ] Render: `CORS_ORIGINS` solo con el dominio exacto de Vercel; cambiar la URL del API requiere redeploy del frontend.
+- [ ] Base de datos: Supabase con pooler de sesión y `DATABASE_URL` como secreto de Render.
+- [ ] Crear un usuario `ADMIN` real en la BD desplegada: no existe seed humano y `sistema@internal.invalid` no es usable.

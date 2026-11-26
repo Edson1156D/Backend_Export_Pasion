@@ -111,7 +111,7 @@ async def cliente_fase7() -> AsyncClient:
 
 
 def _token(usuario_id: int, rol: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol})}"}
+    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol.upper()})}"}
 
 
 @pytest.mark.asyncio

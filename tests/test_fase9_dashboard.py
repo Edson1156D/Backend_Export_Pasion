@@ -16,6 +16,7 @@ from app.modelo.movimientos import MovimientoInventario
 from app.modelo.productos import Producto
 from app.modelo.usuarios import RolUsuario, Usuario
 from app.modelo.ventas import Venta
+from app.servicios.dashboard_calculos import ZONA
 
 
 @pytest_asyncio.fixture
@@ -85,6 +86,9 @@ async def cliente_fase9() -> AsyncClient:
             ]
         )
         await db.flush()
+        fecha_venta = datetime.now(ZONA).replace(
+            hour=12, minute=0, second=0, microsecond=0
+        ).astimezone(timezone.utc)
         venta = Venta(
             folio="BLT-0001",
             sale_type="tienda",
@@ -92,7 +96,7 @@ async def cliente_fase9() -> AsyncClient:
             subtotal=Decimal("90.00"),
             total=Decimal("90.00"),
             responsable_id=vendedor.id,
-            created_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+            created_at=fecha_venta,
         )
         db.add(venta)
         await db.flush()
@@ -106,7 +110,7 @@ async def cliente_fase9() -> AsyncClient:
                     unit_sold_price=Decimal("30.00"),
                     unit_cost_price=Decimal("7.00"),
                     sale_group_id=venta.id,
-                    created_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+                    created_at=fecha_venta,
                 ),
                 MovimientoInventario(
                     product_id=2,
@@ -116,7 +120,7 @@ async def cliente_fase9() -> AsyncClient:
                     unit_sold_price=Decimal("30.00"),
                     unit_cost_price=Decimal("10.00"),
                     sale_group_id=venta.id,
-                    created_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+                    created_at=fecha_venta,
                 ),
             ]
         )
@@ -137,7 +141,7 @@ async def cliente_fase9() -> AsyncClient:
 
 
 def _token(usuario_id: int, rol: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol})}"}
+    return {"Authorization": f"Bearer {crear_token({'id': str(usuario_id), 'role': rol.upper()})}"}
 
 
 @pytest.mark.asyncio

@@ -1,11 +1,10 @@
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from passlib.context import CryptContext
 
 from app.esquemas.login import UsuarioSesion
 from app.modelo.usuarios import Usuario
-from app.core.seguridad import pwd_context
+from app.core.seguridad import verificar_contrasena
 
 
 ROLES_VALIDOS = {"admin", "vendedor", "taller"}
@@ -25,11 +24,6 @@ async def obtener_usuario_por_id(db: AsyncSession, usuario_id: int) -> Usuario |
     return resultado.scalar_one_or_none()
 
 
-def verificar_password(password_texto_plano: str, password_hasheado: str) -> bool:
-    """Compara la contraseña escrita por el usuario contra la guardada (hasheada)."""
-    return pwd_context.verify(password_texto_plano, password_hasheado)
-
-
 async def autenticar_usuario(db: AsyncSession, email: str, password: str) -> Usuario | None:
     """
     Verifica que el usuario exista y que la contraseña sea correcta.
@@ -40,7 +34,7 @@ async def autenticar_usuario(db: AsyncSession, email: str, password: str) -> Usu
     if not usuario:
         return None
 
-    if not verificar_password(password, usuario.hashed_password):
+    if not verificar_contrasena(password, usuario.hashed_password):
         return None
 
     return usuario

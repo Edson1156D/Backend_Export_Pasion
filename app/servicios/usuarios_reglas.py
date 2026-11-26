@@ -63,7 +63,7 @@ def validar_edicion_propia(*, es_propio: bool, rol_actual: str, nuevo_rol: str, 
         return
     if not nuevo_activo:
         raise ReglaUsuario(403, "No puedes desactivar tu propia cuenta")
-    if rol_actual == "admin" and nuevo_rol != "admin":
+    if str(rol_actual).upper() == "ADMIN" and str(nuevo_rol).upper() != "ADMIN":
         raise ReglaUsuario(403, "No puedes quitarte el rol de administrador")
 
 

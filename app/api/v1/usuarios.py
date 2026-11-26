@@ -5,12 +5,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.user import obtener_usuario_por_email, obtener_usuario_por_id, pwd_context
+from app.api.v1.user import obtener_usuario_por_email, obtener_usuario_por_id
 from app.bd.session import get_db
-from app.core.seguridad import requiere_rol
+from app.core.seguridad import hashear_contrasena, requiere_rol
 from app.esquemas.usuarios import UsuarioActualizar, UsuarioCrear, UsuarioOut, usuario_a_out
 from app.modelo.movimientos import MovimientoInventario
 from app.modelo.usuarios import Usuario
+from app.modelo.ventas import Venta
 from app.servicios import usuarios_reglas as reglas
 
 solo_admin = requiere_rol("ADMIN")
@@ -61,7 +62,7 @@ async def crear_usuario(datos: UsuarioCrear, db: AsyncSession = Depends(get_db))
         full_name=nombre,
         email=email,
         # bcrypt es lento a propósito: se hace en otro hilo para no frenar la API
-        hashed_password=await asyncio.to_thread(pwd_context.hash, password),
+        hashed_password=await asyncio.to_thread(hashear_contrasena, password),
         role=datos.role.upper(),
         is_active=datos.isActive,
     )
@@ -102,7 +103,7 @@ async def actualizar_usuario(
     usuario.role = datos.role.upper()
     usuario.is_active = datos.isActive
     if password:
-        usuario.hashed_password = await asyncio.to_thread(pwd_context.hash, password)
+        usuario.hashed_password = await asyncio.to_thread(hashear_contrasena, password)
 
     await _guardar(db, CORREO_DUPLICADO)
     await db.refresh(usuario)
@@ -119,12 +120,23 @@ async def eliminar_usuario(
 
     movimientos = (
         await db.execute(
-            select(func.count()).select_from(MovimientoInventario).where(MovimientoInventario.user_id == usuario.id)
+            select(func.count()).select_from(MovimientoInventario).where(MovimientoInventario.responsable_id == usuario.id)
+        )
+    ).scalar_one()
+    ventas_sin_movimiento = (
+        await db.execute(
+            select(func.count(Venta.id))
+            .select_from(Venta)
+            .outerjoin(MovimientoInventario, MovimientoInventario.sale_group_id == Venta.id)
+            .where(Venta.responsable_id == usuario.id, MovimientoInventario.id.is_(None))
         )
     ).scalar_one()
 
     try:
-        reglas.validar_eliminacion(es_propio=actual.get("id") == usuario.id, movimientos=movimientos)
+        reglas.validar_eliminacion(
+            es_propio=actual.get("id") == usuario.id,
+            movimientos=movimientos + ventas_sin_movimiento,
+        )
     except reglas.ReglaUsuario as error:
         raise _http(error)
 

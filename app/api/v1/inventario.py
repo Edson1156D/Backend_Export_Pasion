@@ -11,6 +11,7 @@ from app.bd.session import get_db
 from app.core.seguridad import requiere_roles
 from app.esquemas.inventario import (
     CompraCrear,
+    CompraOut,
     EntradaCrear,
     EntradaOut,
     LoteOut,
@@ -25,7 +26,7 @@ from app.modelo.proveedores import Proveedor
 from app.modelo.usuarios import Usuario
 from app.servicios import inventario_reglas as reglas
 from app.servicios.inventario import consumir_lotes, ingresar_lote
-from app.servicios.inventario_listas import a_entradas, a_mermas
+from app.servicios.inventario_listas import a_compras, a_entradas, a_mermas
 
 router = APIRouter(tags=["inventario"])
 admin_o_taller = Depends(requiere_roles("ADMIN", "TALLER"))
@@ -69,6 +70,13 @@ async def listar_entradas(db: AsyncSession = Depends(get_db)):
     proveedores = (await db.execute(select(Proveedor))).scalars().all()
     nombres = {p.name.strip().lower(): p.id for p in proveedores}
     return a_entradas(await _leer(db, ("ENTRADA", "INGRESO")), nombres)
+
+
+@router.get("/compras", response_model=list[CompraOut], dependencies=[Depends(requiere_roles("ADMIN"))])
+async def listar_compras(db: AsyncSession = Depends(get_db)):
+    proveedores = (await db.execute(select(Proveedor))).scalars().all()
+    nombres = {p.name.strip().lower(): p.id for p in proveedores}
+    return a_compras(await _leer(db, ("COMPRA",)), nombres)
 
 
 def _lote_publico(fila) -> dict:
@@ -151,11 +159,12 @@ async def _producto(db: AsyncSession, producto_id: int, *, bloquear: bool = Fals
 
 
 def _nuevo_ingreso(actual: dict, producto: Producto, cantidad: float, notas: str | None,
-                   costo: float | None, supplier_name: str | None = None) -> Mov:
+                   costo: float | None, supplier_name: str | None = None,
+                   tipo: str = "INGRESO") -> Mov:
     return Mov(
         product_id=producto.id,
         responsable_id=actual["id"],
-        movement_type="INGRESO",
+        movement_type=tipo,
         quantity=Decimal(str(cantidad)),
         reason=notas,
         created_at=datetime.now(timezone.utc),
@@ -213,7 +222,7 @@ async def registrar_entrada(
     return a_entradas([await _fila(db, actual, mov, producto)])[0]
 
 
-@router.post("/compras", response_model=EntradaOut, status_code=201)
+@router.post("/compras", response_model=CompraOut, status_code=201)
 async def registrar_compra(
     datos: CompraCrear,
     actual: dict = Depends(requiere_roles("ADMIN")),
@@ -244,9 +253,10 @@ async def registrar_compra(
     mov = _nuevo_ingreso(
         actual, producto, cantidad, notas, costo,
         supplier_name=proveedor.name if proveedor else None,
+        tipo="COMPRA",
     )
     await _guardar(db, mov)
-    resultado = a_entradas([await _fila(db, actual, mov, producto)])[0]
+    resultado = a_compras([await _fila(db, actual, mov, producto)])[0]
     resultado["proveedorId"] = lote.supplier_id
     return resultado
 

@@ -92,6 +92,15 @@ async def cliente_fase7() -> AsyncClient:
                     sale_group_id=venta.id,
                     created_at=datetime(2026, 1, 2, tzinfo=timezone.utc),
                 ),
+                MovimientoInventario(
+                    product_id=1,
+                    responsable_id=admin.id,
+                    movement_type="COMPRA",
+                    quantity=Decimal("2.00"),
+                    unit_cost_price=Decimal("7.00"),
+                    supplier_name="Proveedor local",
+                    created_at=datetime(2026, 1, 3, tzinfo=timezone.utc),
+                ),
             ]
         )
         await db.commit()
@@ -120,8 +129,8 @@ async def test_movimientos_admin_enriquece_venta_y_serializa_numeros(cliente_fas
 
     assert respuesta.status_code == 200
     movimientos = respuesta.json()
-    assert [movimiento["movementType"] for movimiento in movimientos] == ["venta", "entrada"]
-    venta = movimientos[0]
+    assert [movimiento["movementType"] for movimiento in movimientos] == ["compra", "venta", "entrada"]
+    venta = movimientos[1]
     assert venta["productName"] == "Mineral"
     assert venta["sku"] == "MIN-001"
     assert venta["unitType"] == "UNIDAD"

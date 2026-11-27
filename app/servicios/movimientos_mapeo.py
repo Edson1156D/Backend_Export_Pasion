@@ -7,6 +7,7 @@ _TIPO_BASE = {
     "VENTA_MINORISTA": "venta",
     "MERMA": "merma",
     "INGRESO": "entrada",
+    "COMPRA": "compra",
     "TRANSFERENCIA": "transferencia",
 }
 _ETIQUETA_VENTA = {"VENTA": "Venta", "VENTA_MAYORISTA": "Mayorista", "VENTA_MINORISTA": "Minorista"}

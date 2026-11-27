@@ -8,7 +8,7 @@ class MovimientoOut(BaseModel):
     id: int
     productId: int
     responsable: str
-    movementType: str        # entrada | venta | merma | importacion | exportacion | transferencia
+    movementType: str        # entrada | compra | venta | merma | importacion | exportacion | transferencia
     quantity: float
     createdAt: datetime
     productName: str

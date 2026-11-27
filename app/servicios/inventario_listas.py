@@ -21,15 +21,19 @@ def a_mermas(filas: list[dict]) -> list[dict]:
     return mermas
 
 
-def a_entradas(filas: list[dict], proveedores_por_nombre: dict[str, int] | None = None) -> list[dict]:
+def _a_ingresos(
+    filas: list[dict],
+    proveedores_por_nombre: dict[str, int] | None,
+    tipo: str,
+) -> list[dict]:
     nombres = proveedores_por_nombre or {}
-    entradas = []
+    ingresos = []
     for fila in filas:
         mov = armar_movimiento(fila)
-        if mov["movementType"] != "entrada":
+        if mov["movementType"] != tipo:
             continue
         nombre = (mov.get("proveedor") or "").strip().lower()
-        entradas.append({
+        ingresos.append({
             "id": mov["id"],
             "productId": mov["productId"],
             "quantity": mov["quantity"],
@@ -37,4 +41,12 @@ def a_entradas(filas: list[dict], proveedores_por_nombre: dict[str, int] | None 
             "proveedorId": nombres.get(nombre),
             "responsable": mov["responsable"],
         })
-    return entradas
+    return ingresos
+
+
+def a_entradas(filas: list[dict], proveedores_por_nombre: dict[str, int] | None = None) -> list[dict]:
+    return _a_ingresos(filas, proveedores_por_nombre, "entrada")
+
+
+def a_compras(filas: list[dict], proveedores_por_nombre: dict[str, int] | None = None) -> list[dict]:
+    return _a_ingresos(filas, proveedores_por_nombre, "compra")

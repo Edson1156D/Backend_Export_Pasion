@@ -89,8 +89,37 @@ async def test_compra_crea_lote_entrada_ledger_y_exige_costo_sin_stock(cliente_f
         movimiento = await db.scalar(select(MovimientoInventario).where(MovimientoInventario.product_id == 2))
         assert producto.current_stock == Decimal("4.00")
         assert producto.cost_price == Decimal("10.00")
-        assert movimiento.movement_type == "INGRESO"
+        assert movimiento.movement_type == "COMPRA"
         assert movimiento.unit_cost_price == Decimal("10.00")
+
+
+@pytest.mark.asyncio
+async def test_compra_sin_proveedor_aparece_en_compras_y_no_en_entradas(
+    cliente_fase5: AsyncClient,
+) -> None:
+    admin = _token(1, "admin")
+    respuesta = await cliente_fase5.post(
+        "/api/v1/compras",
+        json={"productId": 1, "quantity": 2, "costoUnitarioSoles": 9},
+        headers=admin,
+    )
+    assert respuesta.status_code == 201
+    assert respuesta.json()["proveedorId"] is None
+
+    compras = await cliente_fase5.get("/api/v1/compras", headers=admin)
+    assert compras.status_code == 200
+    assert [(item["productId"], item["quantity"]) for item in compras.json()] == [(1, 2.0)]
+
+    vendedor = await cliente_fase5.get("/api/v1/compras", headers=_token(3, "vendedor"))
+    assert vendedor.status_code == 403
+
+    entradas = await cliente_fase5.get("/api/v1/entradas", headers=admin)
+    assert entradas.json() == []
+
+    async with app.state.fase5_sessionmaker() as db:
+        movimiento = await db.scalar(select(MovimientoInventario))
+        assert movimiento is not None
+        assert movimiento.movement_type == "COMPRA"
 
 
 @pytest.mark.asyncio

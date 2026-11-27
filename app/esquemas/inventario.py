@@ -27,6 +27,10 @@ class EntradaOut(BaseModel):
     responsable: str
 
 
+class CompraOut(EntradaOut):
+    pass
+
+
 class LoteOut(BaseModel):
     id: int
     productId: int

@@ -1,0 +1,53 @@
+{
+  "tipo": "reajuste_hiperparametros",
+  "modelo_base": "random_forest",
+  "modelo_mejorado": "random_forest_mejorado",
+  "espacio_busqueda": {
+    "regresor__n_estimators": [
+      160,
+      240
+    ],
+    "regresor__max_depth": [
+      6,
+      8,
+      12
+    ],
+    "regresor__min_samples_leaf": [
+      1,
+      3,
+      5
+    ],
+    "regresor__max_features": [
+      "sqrt",
+      1.0
+    ]
+  },
+  "criterio_seleccion": "menor MAE en TimeSeriesSplit(n_splits=3) solo sobre train",
+  "regla_promocion": "ganar en CV y no empeorar MAE en el único pase final sobre test",
+  "cv_mae": {
+    "corregido": 1.6291,
+    "mejorado": 1.5389,
+    "delta": 0.0902
+  },
+  "test": {
+    "corregido": {
+      "mae": 1.2878,
+      "rmse": 1.8084,
+      "r2": 0.2749,
+      "wape": 50.9421
+    },
+    "mejorado": {
+      "mae": 1.3027,
+      "rmse": 1.7551,
+      "r2": 0.317,
+      "wape": 51.5314
+    },
+    "delta_mae": -0.0149,
+    "delta_wape": -0.5893
+  },
+  "promover_mejorado": false,
+  "modelo_final": "random_forest",
+  "decision": "conservar_corregido",
+  "razon": "El candidato mejoró en validación cruzada pero no en el pase final sobre test; se conserva el modelo corregido y se documenta la causa.",
+  "metrica_negocio": "MAE en unidades por semana; sin conversión a soles por ausencia de medición real"
+}

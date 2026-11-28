@@ -13,9 +13,96 @@
   "nulos_en_campos_clave": 0,
   "fechas_futuras": 0,
   "correlacion_lineas_unidades": 0.4647,
+  "relaciones_plausibles": {
+    "lineas_vs_unidades": 0.4769,
+    "lag_1_vs_unidades": 0.4183,
+    "media_movil_4_vs_unidades": 0.5813
+  },
   "media_unidades_real": null,
   "media_unidades_simulado": 3.073,
   "declaracion": "0/30 registros reales; dataset 100% simulado; sin evidencia de validación MiPYME",
   "exige_registros_reales": false,
-  "pasa": true
+  "pasa": true,
+  "ficha_coherencia": {
+    "total": 7,
+    "cumplidos": 7,
+    "pasa": true,
+    "criterios": [
+      {
+        "id": "escala_del_negocio",
+        "estado": "cumple",
+        "evidencia": {
+          "filas": 312,
+          "productos": 6,
+          "semanas": 52
+        }
+      },
+      {
+        "id": "rangos_y_unidades",
+        "estado": "cumple",
+        "evidencia": {
+          "unit_type_invalido": 0,
+          "unidades_negativas": 0,
+          "lineas_invalidas": 0
+        }
+      },
+      {
+        "id": "consistencia_logica_y_temporal",
+        "estado": "cumple",
+        "evidencia": {
+          "duplicados_producto_semana": 0,
+          "nulos_en_campos_clave": 0,
+          "fechas_futuras": 0,
+          "primera_semana": "2025-12-01",
+          "ultima_semana": "2026-11-23"
+        }
+      },
+      {
+        "id": "relaciones_plausibles",
+        "estado": "cumple",
+        "evidencia": {
+          "lineas_vs_unidades": 0.4769,
+          "lag_1_vs_unidades": 0.4183,
+          "media_movil_4_vs_unidades": 0.5813
+        }
+      },
+      {
+        "id": "senal_no_nula_no_perfecta",
+        "estado": "cumple",
+        "evidencia": {
+          "modelo": "random_forest",
+          "conjunto": "validacion",
+          "r2": 0.3121,
+          "mae": 1.3646,
+          "wape": 47.6692
+        }
+      },
+      {
+        "id": "coherencia_con_apf2",
+        "estado": "cumple",
+        "evidencia": {
+          "contrato": "backend:app.ml.contrato_modelo",
+          "columnas_modelo": [
+            "lag_1",
+            "lag_2",
+            "media_movil_4",
+            "semana_anio_sin",
+            "semana_anio_cos",
+            "unit_type"
+          ]
+        }
+      },
+      {
+        "id": "mezcla_real_y_simulado",
+        "estado": "cumple",
+        "evidencia": {
+          "filas_por_origen": {
+            "simulado": 312
+          },
+          "sin_mezcla": true,
+          "declaracion": "0/30 registros reales; dataset 100% simulado; sin evidencia de validación MiPYME"
+        }
+      }
+    ]
+  }
 }

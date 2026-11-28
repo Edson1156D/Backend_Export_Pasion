@@ -3,7 +3,8 @@
   "criterio": "menor MAE en TimeSeriesSplit(n_splits=3) sobre train",
   "cv_mae": {
     "regresion_lineal": 2.7676,
-    "random_forest": 1.6291
+    "random_forest": 1.6291,
+    "random_forest_mejorado": 1.5389
   },
   "mejores_parametros": {
     "regresion_lineal": {
@@ -13,8 +14,15 @@
       "regresor__max_depth": 8,
       "regresor__min_samples_leaf": 3,
       "regresor__n_estimators": 160
+    },
+    "random_forest_mejorado": {
+      "regresor__max_depth": 12,
+      "regresor__max_features": "sqrt",
+      "regresor__min_samples_leaf": 3,
+      "regresor__n_estimators": 160
     }
   },
+  "seleccionado_cv": "random_forest_mejorado",
   "contrato": "backend:app.ml.contrato_modelo",
   "metodo_seleccion": "TimeSeriesSplit(n_splits=3) solo sobre train",
   "fecha_corte_validacion": "2026-08-17",
@@ -44,5 +52,11 @@
     "unit_type"
   ],
   "semilla": 42,
-  "version": "modelo_demanda-87971231c141"
+  "version": "modelo_demanda-87971231c141",
+  "ciclo_mejora": {
+    "decision": "conservar_corregido",
+    "modelo_final": "random_forest",
+    "delta_mae_test": -0.0149,
+    "delta_wape_test": -0.5893
+  }
 }

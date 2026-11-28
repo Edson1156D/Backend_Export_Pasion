@@ -1,0 +1,11 @@
+{
+  "metodo": "conformal_absoluto_test",
+  "modelo": "random_forest",
+  "version": "modelo_demanda-87971231c141",
+  "nivel": 0.8,
+  "margen": 1.6063,
+  "cobertura": 0.7917,
+  "filas_test": 48,
+  "mae_test": 1.2878,
+  "es_probabilidad_estadistica": false
+}

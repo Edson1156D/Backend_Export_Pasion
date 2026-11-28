@@ -122,7 +122,12 @@ class PrediccionResponse(BaseModel):
     semanaObjetivo: date
     unidadesPredichas: float
     modelo: str
-    probabilidad: float = Field(..., description="Heurística no calibrada: 1 - MAE/escala; no es probabilidad estadística")
+    probabilidad: float = Field(..., description="Heurística heredada: 1 - MAE/escala; usar el intervalo calibrado")
     version: str
     fechaHora: datetime
     origen: Literal["modelo"] = "modelo"
+    intervaloInferior: float | None = None
+    intervaloSuperior: float | None = None
+    nivelConfianza: float | None = None
+    coberturaConfianza: float | None = None
+    metodoConfianza: str | None = None

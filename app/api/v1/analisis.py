@@ -25,6 +25,7 @@ from app.esquemas.analitica import (
 )
 from app.ml.contrato_modelo import (
     cargar_modelo,
+    intervalo_confianza,
     probabilidad_modelo,
     predecir,
     version_modelo,
@@ -257,6 +258,7 @@ async def predecir_con_modelo(
     fecha = datetime.now(ZONA)
     probabilidad = probabilidad_modelo()
     version = version_modelo()
+    calibracion = intervalo_confianza(unidades) or {}
     entrada = {
         "productId": payload.productId,
         "unitType": payload.unitType,
@@ -275,6 +277,11 @@ async def predecir_con_modelo(
         "modelo": "modelo_demanda.joblib",
         "probabilidad": probabilidad,
         "version": version,
+        "intervaloInferior": calibracion.get("intervaloInferior"),
+        "intervaloSuperior": calibracion.get("intervaloSuperior"),
+        "nivelConfianza": calibracion.get("nivelConfianza"),
+        "coberturaConfianza": calibracion.get("coberturaConfianza"),
+        "metodoConfianza": calibracion.get("metodoConfianza"),
     }
     await registrar_prediccion_bd(
         db,
@@ -306,4 +313,9 @@ async def predecir_con_modelo(
         version=version,
         fechaHora=fecha,
         origen="modelo",
+        intervaloInferior=calibracion.get("intervaloInferior"),
+        intervaloSuperior=calibracion.get("intervaloSuperior"),
+        nivelConfianza=calibracion.get("nivelConfianza"),
+        coberturaConfianza=calibracion.get("coberturaConfianza"),
+        metodoConfianza=calibracion.get("metodoConfianza"),
     )

@@ -28,6 +28,7 @@ RUTA_MODELO = RUTA_MODELO_DEMANDA / "models" / "modelo_demanda.joblib"
 RUTA_METADATOS = RUTA_MODELO_DEMANDA / "models" / "modelo_demanda_seleccion.json"
 RUTA_VERSION = RUTA_MODELO_DEMANDA / "models" / "modelo_demanda_version.json"
 RUTA_METRICAS = RUTA_MODELO_DEMANDA / "artifacts" / "modelo_demanda_metricas.json"
+RUTA_CALIBRACION = RUTA_MODELO_DEMANDA / "artifacts" / "modelo_demanda_calibracion.json"
 
 COLUMNAS_NUMERICAS = [
     "lag_1",
@@ -131,6 +132,21 @@ def probabilidad_modelo() -> float:
         datos = json.loads(RUTA_METRICAS.read_text(encoding="utf-8"))
         return round(float(datos.get("probabilidad", 0.0)), 4)
     return 0.0
+
+
+def intervalo_confianza(valor: float) -> dict[str, object] | None:
+    if not RUTA_CALIBRACION.exists():
+        return None
+    datos = json.loads(RUTA_CALIBRACION.read_text(encoding="utf-8"))
+    margen = float(datos.get("margen", 0.0))
+    estimado = float(valor)
+    return {
+        "intervaloInferior": round(max(0.0, estimado - margen), 3),
+        "intervaloSuperior": round(estimado + margen, 3),
+        "nivelConfianza": round(float(datos.get("nivel", 0.0)), 4),
+        "coberturaConfianza": round(float(datos.get("cobertura", 0.0)), 4),
+        "metodoConfianza": str(datos.get("metodo", "")),
+    }
 
 
 def cargar_modelo():

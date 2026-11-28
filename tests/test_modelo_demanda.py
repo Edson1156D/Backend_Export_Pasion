@@ -9,7 +9,13 @@ import pandas as pd
 from app.api.deps import get_db
 from app.api.v1 import analisis
 from app.core.seguridad import crear_token
-from app.ml.contrato_modelo import COLUMNAS_MODELO, caracteristicas_desde_historial, predecir
+from app.ml import contrato_modelo
+from app.ml.contrato_modelo import (
+    COLUMNAS_MODELO,
+    caracteristicas_desde_historial,
+    intervalo_confianza,
+    predecir,
+)
 from app.ml.registro_predicciones import registrar_prediccion_bd
 from app.ml.suficiencia import TIPOS_VENTA, inicio_de_semana
 from app.servicios.dashboard_calculos import crear_linea
@@ -93,6 +99,23 @@ def test_registrar_prediccion_bd_guarda_campos():
     assert registro.salida == salida
 
 
+def test_intervalo_confianza_usa_margen_calibrado(tmp_path, monkeypatch):
+    ruta = tmp_path / "calibracion.json"
+    ruta.write_text(
+        '{"metodo":"conformal_absoluto_test","nivel":0.8,"cobertura":0.7917,"margen":1.6063}\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(contrato_modelo, "RUTA_CALIBRACION", ruta)
+
+    datos = intervalo_confianza(3.0)
+
+    assert datos["intervaloInferior"] == 1.394
+    assert datos["intervaloSuperior"] == 4.606
+    assert datos["nivelConfianza"] == 0.8
+    assert datos["coberturaConfianza"] == 0.7917
+    assert datos["metodoConfianza"] == "conformal_absoluto_test"
+
+
 def test_tipos_venta_incluyen_valor_real_del_ledger():
     assert "VENTA" in TIPOS_VENTA
 
@@ -167,6 +190,17 @@ def test_endpoint_modelo_predecir_con_token_admin(monkeypatch):
     monkeypatch.setattr(analisis, "cargar_modelo", lambda: ModeloFalso())
     monkeypatch.setattr(analisis, "probabilidad_modelo", lambda: 0.9)
     monkeypatch.setattr(analisis, "version_modelo", lambda: "modelo_demanda-test")
+    monkeypatch.setattr(
+        analisis,
+        "intervalo_confianza",
+        lambda _: {
+            "intervaloInferior": 1.394,
+            "intervaloSuperior": 4.606,
+            "nivelConfianza": 0.8,
+            "coberturaConfianza": 0.7917,
+            "metodoConfianza": "conformal_absoluto_test",
+        },
+    )
     monkeypatch.setattr(analisis, "registrar_prediccion", lambda **_: None)
     registros_bd = []
 
@@ -198,11 +232,16 @@ def test_endpoint_modelo_predecir_con_token_admin(monkeypatch):
     assert datos["version"] == "modelo_demanda-test"
     assert datos["origen"] == "modelo"
     assert datos["fechaHora"]
+    assert datos["intervaloInferior"] == 1.394
+    assert datos["intervaloSuperior"] == 4.606
+    assert datos["nivelConfianza"] == 0.8
+    assert datos["metodoConfianza"] == "conformal_absoluto_test"
     assert len(registros_bd) == 1
     assert registros_bd[0]["version"] == "modelo_demanda-test"
     assert registros_bd[0]["origen"] == "modelo"
     assert registros_bd[0]["entrada"]["productId"] == 1
     assert registros_bd[0]["salida"]["unidadesPredichas"] == 3.0
+    assert registros_bd[0]["salida"]["intervaloSuperior"] == 4.606
 
 
 def test_endpoints_analitica_responden_con_token_admin(monkeypatch):

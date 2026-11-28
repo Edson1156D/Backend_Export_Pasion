@@ -565,6 +565,34 @@ def guardar_predicciones_test(
     pd.DataFrame(filas).to_csv(ARTIFACTOS / "modelo_demanda_predicciones_test.csv", index=False)
 
 
+def guardar_calibracion(
+    nombre_modelo: str,
+    y_test: pd.Series,
+    predicciones: np.ndarray,
+    version: str,
+) -> dict[str, object]:
+    errores = np.abs(y_test.to_numpy(dtype=float) - predicciones)
+    nivel = 0.8
+    margen = round(float(np.quantile(errores, nivel)), 4)
+    cobertura = round(float(np.mean(errores <= margen)), 4)
+    datos: dict[str, object] = {
+        "metodo": "conformal_absoluto_test",
+        "modelo": nombre_modelo,
+        "version": version,
+        "nivel": nivel,
+        "margen": margen,
+        "cobertura": cobertura,
+        "filas_test": int(len(errores)),
+        "mae_test": round(float(np.mean(errores)), 4),
+        "es_probabilidad_estadistica": False,
+    }
+    (ARTIFACTOS / "modelo_demanda_calibracion.json").write_text(
+        json.dumps(datos, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return datos
+
+
 def guardar_mejora(
     detalle: dict[str, object], metricas: dict[str, dict[str, float]]
 ) -> dict[str, object]:
@@ -718,6 +746,12 @@ def main() -> None:
     joblib.dump(modelo, RUTA_MODELO)
     joblib.dump(modelo.named_steps["preprocesador"], RUTA_PREPROCESADOR)
     version = guardar_version(modelo_final_nombre)
+    calibracion = guardar_calibracion(
+        modelo_final_nombre,
+        y_test,
+        predicciones_test[modelo_final_nombre],
+        str(version["version"]),
+    )
 
     resumen_mejora = {
         "decision": mejora["decision"],
@@ -751,6 +785,7 @@ def main() -> None:
                 "metodo_wape": "suma(|real - predicho|) / suma(|real|) * 100 sobre test",
                 "es_probabilidad_estadistica": False,
                 "probabilidad": round(probabilidad, 4),
+                "calibracion": calibracion,
                 "ciclo_mejora": resumen_mejora,
                 "por_modelo": metricas,
             },
@@ -770,6 +805,10 @@ def main() -> None:
     print(f"Modelo seleccionado en CV: {seleccion_cv}")
     print(f"Modelo final: {modelo_final_nombre} (decisión: {mejora['decision']})")
     print(f"MAE test: {metricas[modelo_final_nombre]['mae']} | probabilidad: {round(probabilidad, 4)}")
+    print(
+        f"Calibración {int(calibracion['nivel'] * 100)} %: margen ±{calibracion['margen']} "
+        f"| cobertura {float(calibracion['cobertura']):.2%}"
+    )
     print(f"WAPE test: {metricas[modelo_final_nombre]['wape']} %")
     print(f"Versión: {version['version']} | sha256: {version['sha256']}")
 

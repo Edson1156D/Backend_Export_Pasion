@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +48,8 @@ from datetime import datetime, timedelta
 
 from app.ml.anomalias import HISTORIAL_MOVIMIENTOS_SEMANAS, ULTIMAS_SEMANAS, detectar
 from app.servicios.dashboard_calculos import ZONA
+
+logger = logging.getLogger("eip.backend")
 
 # Solo el admin ve la analítica (igual que el dashboard del front).
 router = APIRouter(
@@ -283,15 +286,18 @@ async def predecir_con_modelo(
         "coberturaConfianza": calibracion.get("coberturaConfianza"),
         "metodoConfianza": calibracion.get("metodoConfianza"),
     }
-    await registrar_prediccion_bd(
-        db,
-        entrada=entrada,
-        salida=salida,
-        probabilidad=probabilidad,
-        version=version,
-        fecha_hora=fecha,
-        origen="modelo",
-    )
+    try:
+        await registrar_prediccion_bd(
+            db,
+            entrada=entrada,
+            salida=salida,
+            probabilidad=probabilidad,
+            version=version,
+            fecha_hora=fecha,
+            origen="modelo",
+        )
+    except Exception:
+        logger.warning("No se pudo registrar la predicción en la base de datos", exc_info=True)
     try:
         registrar_prediccion(
             entrada=entrada,
@@ -301,7 +307,7 @@ async def predecir_con_modelo(
             fecha_hora=fecha,
         )
     except OSError:
-        pass
+        logger.warning("No se pudo registrar la predicción en el archivo local", exc_info=True)
 
     return PrediccionResponse(
         productId=payload.productId,

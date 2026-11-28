@@ -16,6 +16,7 @@
 - [ ] Ejecutar las migraciones desde una versión conocida y verificar su estado.
 - [ ] Ejecutar `python -m scripts.verificar_consistencia` después de migrar.
 - [ ] Ejecutar `pytest` en CI o en el entorno de validación.
+- [x] Matriz funcional y Plan B de degradación documentados en la Sección 4.1 y el Anexo D.
 
 ## Supabase y pooler
 

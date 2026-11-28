@@ -244,6 +244,119 @@ def test_endpoint_modelo_predecir_con_token_admin(monkeypatch):
     assert registros_bd[0]["salida"]["intervaloSuperior"] == 4.606
 
 
+def test_endpoint_modelo_predecir_rechaza_sin_token():
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            json={"productId": 1},
+        )
+    assert respuesta.status_code == 401
+
+
+def test_endpoint_modelo_predecir_rechaza_rol_no_admin():
+    token = crear_token({"id": "1", "role": "USER"})
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"productId": 1},
+        )
+    assert respuesta.status_code == 403
+
+
+def test_endpoint_modelo_predecir_valida_tipo_unidad():
+    token = crear_token({"id": "1", "role": "ADMIN"})
+    payload = {
+        "productId": 1,
+        "unitType": "LITRO",
+        "semanaObjetivo": "2026-10-19",
+        "historialSemanas": [
+            {"semana": "2026-10-05", "unidades": 2},
+            {"semana": "2026-10-12", "unidades": 5},
+        ],
+    }
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            headers={"Authorization": f"Bearer {token}"},
+            json=payload,
+        )
+    assert respuesta.status_code == 422
+
+
+def test_endpoint_modelo_predecir_rechaza_historial_corto(monkeypatch):
+    monkeypatch.setattr(analisis, "cargar_modelo", lambda: ModeloFalso())
+    token = crear_token({"id": "1", "role": "ADMIN"})
+    payload = {
+        "productId": 1,
+        "unitType": "UNIDAD",
+        "semanaObjetivo": "2026-10-19",
+        "historialSemanas": [{"semana": "2026-10-12", "unidades": 5}],
+    }
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            headers={"Authorization": f"Bearer {token}"},
+            json=payload,
+        )
+    assert respuesta.status_code == 400
+
+
+def test_endpoint_modelo_predecir_falla_si_no_hay_modelo(monkeypatch):
+    def sin_modelo():
+        raise FileNotFoundError("modelo_demanda.joblib")
+
+    monkeypatch.setattr(analisis, "cargar_modelo", sin_modelo)
+    token = crear_token({"id": "1", "role": "ADMIN"})
+    payload = {
+        "productId": 1,
+        "unitType": "UNIDAD",
+        "semanaObjetivo": "2026-10-19",
+        "historialSemanas": [
+            {"semana": "2026-10-05", "unidades": 2},
+            {"semana": "2026-10-12", "unidades": 5},
+        ],
+    }
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            headers={"Authorization": f"Bearer {token}"},
+            json=payload,
+        )
+    assert respuesta.status_code == 503
+
+
+def test_endpoint_modelo_predecir_continua_si_falla_log_bd(monkeypatch):
+    monkeypatch.setattr(analisis, "cargar_modelo", lambda: ModeloFalso())
+    monkeypatch.setattr(analisis, "probabilidad_modelo", lambda: 0.9)
+    monkeypatch.setattr(analisis, "version_modelo", lambda: "modelo_demanda-test")
+    monkeypatch.setattr(analisis, "intervalo_confianza", lambda _: None)
+    monkeypatch.setattr(analisis, "registrar_prediccion", lambda **_: None)
+
+    async def registrar_bd_que_falla(db, **datos):
+        raise RuntimeError("BD no disponible")
+
+    monkeypatch.setattr(analisis, "registrar_prediccion_bd", registrar_bd_que_falla)
+    token = crear_token({"id": "1", "role": "ADMIN"})
+    payload = {
+        "productId": 1,
+        "unitType": "UNIDAD",
+        "semanaObjetivo": "2026-10-19",
+        "historialSemanas": [
+            {"semana": "2026-10-05", "unidades": 2},
+            {"semana": "2026-10-12", "unidades": 5},
+        ],
+    }
+    with TestClient(app) as cliente:
+        respuesta = cliente.post(
+            "/api/v1/analitica/modelo/predecir",
+            headers={"Authorization": f"Bearer {token}"},
+            json=payload,
+        )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["unidadesPredichas"] == 3.0
+
+
 def test_endpoints_analitica_responden_con_token_admin(monkeypatch):
     async def sin_filas(db, *args, **kwargs):
         return []

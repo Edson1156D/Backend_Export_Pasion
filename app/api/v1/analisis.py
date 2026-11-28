@@ -29,7 +29,7 @@ from app.ml.contrato_modelo import (
     predecir,
     version_modelo,
 )
-from app.ml.registro_predicciones import registrar_prediccion
+from app.ml.registro_predicciones import registrar_prediccion, registrar_prediccion_bd
 from app.ml.pronostico import HORIZONTE
 from app.ml.servicio import obtener_pronosticos
 from app.ml.consultas import movimientos_recientes, ventas_semanales
@@ -225,7 +225,10 @@ async def anomalias_detectadas(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/modelo/predecir", response_model=PrediccionResponse)
-async def predecir_con_modelo(payload: PrediccionRequest):
+async def predecir_con_modelo(
+    payload: PrediccionRequest,
+    db: AsyncSession = Depends(get_db),
+):
     """Predicción con el modelo de demanda exportado, usando el esquema del MVP."""
     try:
         modelo = cargar_modelo()
@@ -273,13 +276,25 @@ async def predecir_con_modelo(payload: PrediccionRequest):
         "probabilidad": probabilidad,
         "version": version,
     }
-    registrar_prediccion(
+    await registrar_prediccion_bd(
+        db,
         entrada=entrada,
         salida=salida,
         probabilidad=probabilidad,
         version=version,
         fecha_hora=fecha,
+        origen="modelo",
     )
+    try:
+        registrar_prediccion(
+            entrada=entrada,
+            salida=salida,
+            probabilidad=probabilidad,
+            version=version,
+            fecha_hora=fecha,
+        )
+    except OSError:
+        pass
 
     return PrediccionResponse(
         productId=payload.productId,

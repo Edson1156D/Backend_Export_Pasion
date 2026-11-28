@@ -9,7 +9,8 @@
 - [ ] Definir `CORS_ORIGINS` con los orígenes exactos del frontend, sin usar comodines.
 - [ ] Confirmar que `.env` y cualquier archivo con secretos quedan fuera del artefacto y del control de versiones.
 - [ ] Definir `MODELO_HOME=./modelo_demanda` y verificar que `modelo_demanda/models/modelo_demanda.joblib` exista en el repo desplegado.
-- [ ] Confirmar que `modelo_demanda/artifacts/modelo_demanda_predicciones.jsonl` es escribible; cada predicción debe quedar registrada allí.
+- [x] Migración `20261127_0003` aplicada: tabla `predicciones_log` creada y verificada el 2026-11-27.
+- [ ] Confirmar que `modelo_demanda/artifacts/modelo_demanda_predicciones.jsonl` es escribible; el JSONL es espejo local y la BD es el registro principal.
 - [ ] Revisar una copia de seguridad antes de ejecutar `alembic upgrade head`.
 - [ ] Ejecutar las migraciones desde una versión conocida y verificar su estado.
 - [ ] Ejecutar `python -m scripts.verificar_consistencia` después de migrar.

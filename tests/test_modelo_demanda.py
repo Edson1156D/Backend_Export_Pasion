@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+import asyncio
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from app.api.deps import get_db
 from app.api.v1 import analisis
 from app.core.seguridad import crear_token
 from app.ml.contrato_modelo import COLUMNAS_MODELO, caracteristicas_desde_historial, predecir
+from app.ml.registro_predicciones import registrar_prediccion_bd
 from app.ml.suficiencia import TIPOS_VENTA, inicio_de_semana
 from app.servicios.dashboard_calculos import crear_linea
 from app.main import app
@@ -33,6 +35,62 @@ def es_vendible(producto: SimpleNamespace, unidades: Decimal) -> bool:
 class ModeloFalso:
     def predict(self, entrada):
         return np.full(len(entrada), 2.4)
+
+
+class SesionFalsa:
+    def __init__(self):
+        self.agregados = []
+        self.confirmado = False
+        self.refrescado = False
+
+    def add(self, registro):
+        self.agregados.append(registro)
+
+    async def commit(self):
+        self.confirmado = True
+
+    async def refresh(self, registro):
+        self.refrescado = True
+
+
+def test_registrar_prediccion_bd_guarda_campos():
+    sesion = SesionFalsa()
+    fecha = datetime(2026, 11, 27, 23, 0, tzinfo=timezone.utc)
+    entrada = {
+        "productId": 2,
+        "unitType": "KILOGRAMO",
+        "semanaObjetivo": "2026-11-30",
+        "historialSemanas": [
+            {"semana": "2026-11-16", "unidades": 1.2, "origen": "simulado"},
+            {"semana": "2026-11-23", "unidades": 1.4, "origen": "simulado"},
+        ],
+    }
+    salida = {"unidadesPredichas": 1.5, "modelo": "modelo_demanda.joblib"}
+
+    registro = asyncio.run(
+        registrar_prediccion_bd(
+            sesion,
+            entrada=entrada,
+            salida=salida,
+            probabilidad=0.9141,
+            version="modelo_demanda-test",
+            fecha_hora=fecha,
+        )
+    )
+
+    assert len(sesion.agregados) == 1
+    assert sesion.confirmado
+    assert sesion.refrescado
+    assert registro.created_at == fecha
+    assert registro.product_id == 2
+    assert registro.unit_type == "KILOGRAMO"
+    assert registro.semana_objetivo == date(2026, 11, 30)
+    assert float(registro.unidades_predichas) == 1.5
+    assert float(registro.probabilidad) == 0.9141
+    assert registro.version == "modelo_demanda-test"
+    assert registro.origen == "modelo"
+    assert registro.entrada == entrada
+    assert registro.salida == salida
 
 
 def test_tipos_venta_incluyen_valor_real_del_ledger():
@@ -110,6 +168,13 @@ def test_endpoint_modelo_predecir_con_token_admin(monkeypatch):
     monkeypatch.setattr(analisis, "probabilidad_modelo", lambda: 0.9)
     monkeypatch.setattr(analisis, "version_modelo", lambda: "modelo_demanda-test")
     monkeypatch.setattr(analisis, "registrar_prediccion", lambda **_: None)
+    registros_bd = []
+
+    async def registrar_bd_falso(db, **datos):
+        registros_bd.append(datos)
+        return None
+
+    monkeypatch.setattr(analisis, "registrar_prediccion_bd", registrar_bd_falso)
     token = crear_token({"id": "1", "role": "ADMIN"})
     payload = {
         "productId": 1,
@@ -133,6 +198,11 @@ def test_endpoint_modelo_predecir_con_token_admin(monkeypatch):
     assert datos["version"] == "modelo_demanda-test"
     assert datos["origen"] == "modelo"
     assert datos["fechaHora"]
+    assert len(registros_bd) == 1
+    assert registros_bd[0]["version"] == "modelo_demanda-test"
+    assert registros_bd[0]["origen"] == "modelo"
+    assert registros_bd[0]["entrada"]["productId"] == 1
+    assert registros_bd[0]["salida"]["unidadesPredichas"] == 3.0
 
 
 def test_endpoints_analitica_responden_con_token_admin(monkeypatch):

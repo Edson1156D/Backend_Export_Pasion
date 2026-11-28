@@ -81,7 +81,7 @@ No existe `/api/v1/reportes`: la guía lo declara fuera de alcance y sin página
 
 | Endpoint | Método | Categoría | Razón / detalle | Fase de origen |
 |---|---|---|---|---|
-| `/api/v1/analitica/modelo/predecir` | POST | ✅ Conectable ya | Solo `ADMIN` con JWT. Body `{productId, unitType, semanaObjetivo, historialSemanas[]}`; devuelve `{productId, unitType, semanaObjetivo, unidadesPredichas, modelo, probabilidad, version, fechaHora, origen}`. Carga `modelo_demanda.joblib`, registra cada predicción en `modelo_demanda_predicciones.jsonl` y tiene test HTTP con token admin en `tests/test_modelo_demanda.py:108-135`. `probabilidad` es heurística no calibrada (`1 - MAE/escala`), no probabilidad estadística. El frontend ya lo consume desde `eip-proyecto-frontend/src/features/dashboard/services/ml.service.ts:28-35`. | PROY / APF3 |
+| `/api/v1/analitica/modelo/predecir` | POST | ✅ Conectable ya | Solo `ADMIN` con JWT. Body `{productId, unitType, semanaObjetivo, historialSemanas[]}`; devuelve `{productId, unitType, semanaObjetivo, unidadesPredichas, modelo, probabilidad, version, fechaHora, origen}`. Carga `modelo_demanda.joblib`, registra cada predicción en la tabla `predicciones_log` de Supabase y la replica en `modelo_demanda_predicciones.jsonl`; tiene test HTTP con token admin en `tests/test_modelo_demanda.py:166`. `probabilidad` es heurística no calibrada (`1 - MAE/escala`), no probabilidad estadística. El frontend ya lo consume desde `eip-proyecto-frontend/src/features/dashboard/services/ml.service.ts:28-35`. | PROY / APF3 |
 
 La reserva indicada para `/api/v1/dashboard/resumen` aplica a ese endpoint de KPIs; la predicción ML sí está integrada al flujo del dashboard.
 

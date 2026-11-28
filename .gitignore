@@ -204,6 +204,7 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+modelo_demanda/artifacts/modelo_demanda_predicciones.jsonl
 
 # Ruff stuff:
 .ruff_cache/

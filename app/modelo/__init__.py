@@ -9,6 +9,7 @@ from app.modelo import (  # noqa: F401
     lotes,
     mermas,
     movimientos,
+    predicciones,
     ventas,
     comercio_exterior,
 )

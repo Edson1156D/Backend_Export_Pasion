@@ -1,0 +1,16 @@
+{
+  "indicador": "tiempo_consolidacion_tecnica",
+  "definicion": "segundos para agrupar el dataset simulado de demanda por producto y semana",
+  "archivo_entrada": "modelo_demanda/data/modelo_demanda_dataset.csv",
+  "fecha_medicion": "2026-11-28T06:01:30.499986+00:00",
+  "filas_totales": 312,
+  "filas_simuladas": 312,
+  "grupos_producto_semana": 312,
+  "repeticiones": 10,
+  "mediana_segundos": 0.000789,
+  "p95_segundos": 0.010223,
+  "origen_datos": "dataset_simulado",
+  "es_tiempo_operativo_real": false,
+  "es_ahorro_atribuible": false,
+  "advertencia": "Mide el procesamiento del prototipo sobre datos simulados; no sustituye la medicion de horas reales de consolidacion de la MiPYME ni cuantifica ahorro."
+}

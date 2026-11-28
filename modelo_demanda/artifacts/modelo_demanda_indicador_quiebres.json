@@ -1,0 +1,14 @@
+{
+  "indicador": "riesgo_quiebre_stock",
+  "definicion": "productos activos con current_stock <= min_stock_alert",
+  "fecha_corte": "2026-11-28",
+  "productos_activos": 30,
+  "productos_en_riesgo": 7,
+  "porcentaje_riesgo": 23.3333,
+  "origen_datos": "supabase_products",
+  "consulta": "SELECT count(*) FILTER (WHERE is_active = true) AS activos, count(*) FILTER (WHERE is_active = true AND current_stock <= min_stock_alert) AS riesgo FROM products",
+  "linea_base_real": false,
+  "es_quiebre_real": false,
+  "es_beneficio_atribuible": false,
+  "advertencia": "Mide riesgo de quiebre sobre datos de prueba; no cuantifica quiebres ocurridos ni evitados por el modelo predictivo."
+}

@@ -249,12 +249,22 @@ def definir_modelos() -> dict[str, tuple[Pipeline, dict[str, object]]]:
     }
 
 
+def calcular_wape(y_real: pd.Series, y_pred: np.ndarray) -> float:
+    real = np.asarray(y_real, dtype=float)
+    predicho = np.asarray(y_pred, dtype=float)
+    denominador = float(np.sum(np.abs(real)))
+    if denominador == 0:
+        return 0.0
+    return round(float(np.sum(np.abs(real - predicho)) / denominador * 100), 4)
+
+
 def calcular_metricas(y_real: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
-    """MAE, RMSE y R² sobre el conjunto indicado."""
+    """MAE, RMSE, R² y WAPE sobre el conjunto indicado."""
     return {
         "mae": round(float(mean_absolute_error(y_real, y_pred)), 4),
         "rmse": round(float(math.sqrt(mean_squared_error(y_real, y_pred))), 4),
         "r2": round(float(r2_score(y_real, y_pred)), 4),
+        "wape": calcular_wape(y_real, y_pred),
     }
 
 
@@ -296,8 +306,8 @@ def evaluar_test_unica_vez(
     y_train: pd.Series,
     X_test: pd.DataFrame,
     y_test: pd.Series,
-) -> tuple[dict[str, dict[str, float]], float]:
-    """Calcula todas las métricas finales en un único pase sobre test."""
+) -> tuple[dict[str, dict[str, float]], float, dict[str, np.ndarray]]:
+    """Calcula métricas finales y predicciones en un único pase sobre test."""
     base_media = DummyRegressor(strategy="mean").fit(X_train, y_train)
     predicciones: dict[str, np.ndarray] = {
         "baseline_media": base_media.predict(X_test),
@@ -311,7 +321,7 @@ def evaluar_test_unica_vez(
     mejor_base = min(
         metricas["baseline_media"]["mae"], metricas["baseline_ingenuo"]["mae"]
     )
-    return metricas, mejor_base
+    return metricas, mejor_base, predicciones
 
 
 def analizar_errores(
@@ -397,6 +407,29 @@ def analizar_errores(
     plt.close(fig)
 
 
+def guardar_predicciones_test(
+    conjunto: pd.DataFrame, predicciones: dict[str, np.ndarray]
+) -> None:
+    filas = []
+    for nombre, valores in predicciones.items():
+        for indice, prediccion in enumerate(valores):
+            fila = conjunto.iloc[indice]
+            real = float(fila["unidades"])
+            estimado = float(prediccion)
+            filas.append(
+                {
+                    "modelo": nombre,
+                    "product_id": int(fila["product_id"]),
+                    "unit_type": str(fila["unit_type"]),
+                    "semana": pd.Timestamp(fila["semana"]).date().isoformat(),
+                    "unidades": real,
+                    "prediccion": round(estimado, 4),
+                    "error_absoluto": round(abs(real - estimado), 4),
+                }
+            )
+    pd.DataFrame(filas).to_csv(ARTIFACTOS / "modelo_demanda_predicciones_test.csv", index=False)
+
+
 def guardar_version(nombre_modelo: str) -> dict[str, object]:
     """Guarda versión, fecha, semilla y modelo elegido."""
     sha256 = hashlib.sha256(RUTA_MODELO.read_bytes()).hexdigest()
@@ -455,9 +488,10 @@ def main() -> None:
         }
     )
 
-    metricas, mejor_base = evaluar_test_unica_vez(
+    metricas, mejor_base, predicciones_test = evaluar_test_unica_vez(
         ajustados, X_train, y_train, X_test, y_test
     )
+    guardar_predicciones_test(test, predicciones_test)
     detalle["supera_linea_base"] = bool(metricas[seleccionado]["mae"] < mejor_base)
     detalle["mae_linea_base"] = mejor_base
 
@@ -497,6 +531,7 @@ def main() -> None:
                 "modelo_seleccionado": seleccionado,
                 "escala_unidades": round(escala_unidades, 3),
                 "metodo_probabilidad": "max(0, 1 - MAE_test / escala_unidades)",
+                "metodo_wape": "suma(|real - predicho|) / suma(|real|) * 100 sobre test",
                 "es_probabilidad_estadistica": False,
                 "probabilidad": round(probabilidad, 4),
                 "por_modelo": metricas,
@@ -514,6 +549,7 @@ def main() -> None:
     print(f"Validación de coherencia: {'OK' if validacion['pasa'] else 'FALLÓ'}")
     print(f"Modelo seleccionado: {seleccionado} (CV MAE {detalle['cv_mae'][seleccionado]})")
     print(f"MAE test: {metricas[seleccionado]['mae']} | probabilidad: {round(probabilidad, 4)}")
+    print(f"WAPE test: {metricas[seleccionado]['wape']} %")
     print(f"Versión: {version['version']} | sha256: {version['sha256']}")
 
 

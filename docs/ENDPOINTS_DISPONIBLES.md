@@ -3,7 +3,7 @@
 Fecha: 2026-09-29  
 Alcance: rutas definidas actualmente en `app/api/v1/`, sus tests, permisos, dependencias y forma de respuesta.
 
-La suite completa validada al cierre de la Fase 10 fue `44 passed, 2 skipped`. Los dos skips corresponden a pruebas de concurrencia que requieren PostgreSQL real. Todos los endpoints existentes consultan la BD; no se encontraron respuestas con registros de ejemplo o datos hardcodeados en los routers ni en el servicio del dashboard.
+La suite completa validada al cierre de la Fase 10 fue `44 passed, 2 skipped`. Los dos skips corresponden a pruebas de concurrencia que requieren PostgreSQL real. Salvo `POST /api/v1/analitica/modelo/predecir`, que carga un modelo local y registra en JSONL, los endpoints existentes consultan la BD; no se encontraron respuestas con registros de ejemplo o datos hardcodeados en los routers ni en el servicio del dashboard.
 
 ## Auth
 
@@ -77,9 +77,17 @@ No existe `POST /api/v1/lotes`: es intencional. La guía indica que los lotes na
 
 No existe `/api/v1/reportes`: la guía lo declara fuera de alcance y sin página funcional.
 
+## Analítica / modelo predictivo
+
+| Endpoint | Método | Categoría | Razón / detalle | Fase de origen |
+|---|---|---|---|---|
+| `/api/v1/analitica/modelo/predecir` | POST | ✅ Conectable ya | Solo `ADMIN` con JWT. Body `{productId, unitType, semanaObjetivo, historialSemanas[]}`; devuelve `{productId, unitType, semanaObjetivo, unidadesPredichas, modelo, probabilidad, version, fechaHora, origen}`. Carga `modelo_demanda.joblib`, registra cada predicción en `modelo_demanda_predicciones.jsonl` y tiene test HTTP con token admin en `tests/test_modelo_demanda.py:108-135`. `probabilidad` es heurística no calibrada (`1 - MAE/escala`), no probabilidad estadística. El frontend ya lo consume desde `eip-proyecto-frontend/src/features/dashboard/services/ml.service.ts:28-35`. | PROY / APF3 |
+
+La reserva indicada para `/api/v1/dashboard/resumen` aplica a ese endpoint de KPIs; la predicción ML sí está integrada al flujo del dashboard.
+
 ## Resumen de clasificación
 
-- ✅ **Conectable ya:** 24 endpoints.
+- ✅ **Conectable ya:** 25 endpoints.
 - 🟡 **Conectable con reserva:** 4 endpoints: listado de productos, detalle de producto, actualización de producto y dashboard.
 - 🔴 **No conectar todavía:** ninguno. No hay rutas activas que dependan de una fase pendiente, carezcan de permisos o usen datos hardcodeados.
 - ⬜ **No existe:** `/api/v1/reportes` no se implementó porque está fuera de alcance; `POST /api/v1/lotes` tampoco existe por diseño, ya que los lotes son internos.
@@ -130,3 +138,7 @@ No existe `/api/v1/reportes`: la guía lo declara fuera de alcance y sin página
 ### Movimientos
 
 - `GET /api/v1/movimientos`
+
+### Analítica / modelo predictivo
+
+- `POST /api/v1/analitica/modelo/predecir` (ya consumido por el frontend)

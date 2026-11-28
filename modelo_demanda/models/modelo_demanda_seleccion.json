@@ -29,7 +29,8 @@
     "seleccionado": {
       "mae": 1.3646,
       "rmse": 1.8695,
-      "r2": 0.3121
+      "r2": 0.3121,
+      "wape": 47.6692
     }
   },
   "supera_linea_base": true,

@@ -1,31 +1,36 @@
 {
   "conjunto": "test",
-  "fecha_evaluacion": "2026-11-26T16:09:05.620371+00:00",
+  "fecha_evaluacion": "2026-11-28T03:10:09.756975+00:00",
   "modelo_seleccionado": "random_forest",
   "escala_unidades": 15.0,
   "metodo_probabilidad": "max(0, 1 - MAE_test / escala_unidades)",
+  "metodo_wape": "suma(|real - predicho|) / suma(|real|) * 100 sobre test",
   "es_probabilidad_estadistica": false,
   "probabilidad": 0.9141,
   "por_modelo": {
     "baseline_media": {
       "mae": 1.8268,
       "rmse": 2.2363,
-      "r2": -0.1088
+      "r2": -0.1088,
+      "wape": 72.2653
     },
     "baseline_ingenuo": {
       "mae": 1.5808,
       "rmse": 2.2489,
-      "r2": -0.1213
+      "r2": -0.1213,
+      "wape": 62.535
     },
     "regresion_lineal": {
       "mae": 1.2113,
       "rmse": 1.8329,
-      "r2": 0.2552
+      "r2": 0.2552,
+      "wape": 47.9165
     },
     "random_forest": {
       "mae": 1.2878,
       "rmse": 1.8084,
-      "r2": 0.2749
+      "r2": 0.2749,
+      "wape": 50.9421
     }
   }
 }

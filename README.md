@@ -104,6 +104,31 @@ Devuelve código `0` si todo cuadra y código `1` si encuentra productos inconsi
 Para despliegue, consulta [docs/DEPLOYMENT_CHECKLIST.md](docs/DEPLOYMENT_CHECKLIST.md).
 Los logs registran método, ruta, estado y duración, pero no cuerpos, tokens, contraseñas ni cabeceras de autenticación.
 
+## PROY — reproducibilidad y entrega
+
+La versión final del modelo, la corrección de APF3 y el cambio de estado respecto de PROY se documentan en [CHANGELOG_APF3_PROY.md](CHANGELOG_APF3_PROY.md).
+
+Para reproducir el pipeline del modelo desde la raíz del backend:
+
+```bash
+python -m modelo_demanda.scripts.modelo_demanda_preparar_dataset
+python -m modelo_demanda.scripts.modelo_demanda_entrenar
+python -m modelo_demanda.scripts.modelo_demanda_predecir --entrada modelo_demanda/data/modelo_demanda_entrada_ejemplo.json
+python -m modelo_demanda.scripts.modelo_demanda_tiempo_consolidacion
+pytest
+```
+
+Salidas principales:
+
+- Dataset trazable: `modelo_demanda/data/modelo_demanda_dataset.csv`.
+- Ficha de coherencia: `modelo_demanda/artifacts/modelo_demanda_validacion.json`.
+- Métricas y comparación: `modelo_demanda/artifacts/modelo_demanda_metricas.json` y `modelo_demanda_predicciones_test.csv`.
+- Modelo exportado: `modelo_demanda/models/modelo_demanda.joblib` y `modelo_demanda_version.json`.
+- Predicción de ejemplo: `modelo_demanda/artifacts/modelo_demanda_prediccion_script.json`.
+- Endpoint y contrato: `docs/ENDPOINTS_DISPONIBLES.md` y Swagger en `/docs`.
+
+El dataset final contiene 312 filas simuladas con columna `origen`; no se declaran registros reales. El modelo final se conserva con versión `modelo_demanda-87971231c141`.
+
 ## Estructura útil
 
 - `app/api/v1/`: routers HTTP
